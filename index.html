@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Sona Stationery Store - Smart POS</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --bg: #090e17; --panel: #111a28; --panel-inner: #182335;
+            --accent: #2563eb; --accent-glow: #38bdf8; --gold: #fbbf24;
+            --success: #10b981; --danger: #ef4444; --border: #1e293b;
+            --text-main: #f8fafc; --text-dim: #94a3b8;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg); color: var(--text-main); padding-bottom: 85px; }
+        .store-header {
+            background: linear-gradient(180deg, #131e32 0%, #090e17 100%), radial-gradient(circle at 50% -20%, rgba(56, 189, 248, 0.25) 0%, transparent 75%);
+            border-bottom: 2px solid rgba(56, 189, 248, 0.35);
+            padding-top: calc(env(safe-area-inset-top, 20px) + 28px); padding-bottom: 12px;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+        }
+        .pro-badge {
+            display: inline-flex; align-items: center; background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.45); color: #fbbf24;
+            padding: 3px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 4px;
+        }
+        .store-title { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: 0.5px; text-transform: uppercase; }
+        .store-sub { font-size: 11px; color: var(--accent-glow); font-weight: 700; letter-spacing: 1px; }
+        .container { max-width: 480px; margin: 0 auto; padding: 12px; }
+        .ui-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 8px 25px rgba(0,0,0,0.4); }
+        .input-box { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border); font-size: 14px; outline: none; background: var(--panel-inner); color: #fff; margin-bottom: 10px; }
+        .input-box:focus { border-color: var(--accent-glow); }
+        .suggestions-box { position: absolute; background: #182335; border: 1px solid #38bdf8; border-radius: 10px; max-height: 180px; overflow-y: auto; width: 100%; z-index: 100; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.6); }
+        .suggestion-item { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #1e293b; cursor: pointer; color: #f8fafc; }
+        .suggestion-item:hover { background: #2563eb; color: #fff; }
+        .btn-scan-main { width: 100%; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border: 2px solid #38bdf8; color: #fff; padding: 14px; border-radius: 14px; font-size: 15px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 18px rgba(2, 132, 199, 0.4); margin-bottom: 12px; }
+        .cart-wrapper { background: var(--panel-inner); border: 1px solid #1e293b; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+        .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; gap: 6px; }
+        .qty-control { display: flex; align-items: center; gap: 4px; background: #090e17; padding: 3px 6px; border-radius: 8px; border: 1px solid #334155; }
+        .qty-btn { background: #1e293b; border: none; color: #38bdf8; font-size: 15px; font-weight: 900; cursor: pointer; padding: 2px 7px; border-radius: 5px; }
+        .qty-btn.half-btn { background: rgba(251, 191, 36, 0.15); color: #fbbf24; font-size: 11px; padding: 3px 5px; border: 1px solid rgba(251, 191, 36, 0.4); }
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+        .btn-action { border: none; padding: 13px; border-radius: 12px; font-size: 13.5px; font-weight: 800; cursor: pointer; color: #fff; text-align: center; }
+        .btn-cash { background: var(--success); } .btn-upi { background: #8b5cf6; } .btn-udhar { background: #d97706; } .btn-slip { background: #0284c7; }
+        .sale-log-card { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; margin-bottom: 8px; background: var(--panel-inner); border: 1px solid #1e293b; border-radius: 12px; font-size: 12.5px; cursor: pointer; }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #060b13; border-top: 1px solid #1e293b; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 2px calc(env(safe-area-inset-bottom, 0px) + 6px) 2px; z-index: 1000; }
+        .nav-btn { background: transparent; border: none; color: var(--text-dim); display: flex; flex-direction: column; align-items: center; font-size: 10px; font-weight: 800; cursor: pointer; padding: 4px 1px; border-radius: 8px; }
+        .nav-btn svg { width: 20px; height: 20px; margin-bottom: 2px; }
+        .nav-btn.active { color: #38bdf8; background: rgba(56,189,248,0.12); }
+        #barcode-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
+        #reader { width: 100%; max-width: 320px; background: #000; border-radius: 16px; overflow: hidden; border: 2px solid #38bdf8; }
+        .stat-box { background: #090e17; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+        .stat-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #1e293b; }
+        .stat-row:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+    <header class="store-header">
+        <div class="pro-badge">👑 Pro. Rajan Kumar</div>
+        <h1 class="store-title">SONA STATIONERY STORE</h1>
+        <div class="store-sub">स्मार्ट बारकोड बिलिंग व मुनाफा ट्रैकर</div>
+    </header>
+        <div class="container">
+        <!-- TAB 1: BILLING -->
+        <div id="view-billing" class="tab-view">
+            <div class="ui-card" style="position:relative;">
+                <button type="button" class="btn-scan-main" onclick="openScanner('billing')">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+                    <span>📷 बारकोड स्कैन करें (कैमरा)</span>
+                </button>
+                <div style="position: relative; margin-bottom: 10px;">
+                    <div style="display: flex; gap: 6px;">
+                        <input type="text" id="manual-scan-input" class="input-box" placeholder="सामान का नाम या बारकोड लिखें..." style="margin-bottom:0;" oninput="onItemSearchInput(this.value)" onkeypress="if(event.key==='Enter') addByManualBarcode()">
+                        <button onclick="addByManualBarcode()" style="background:#2563eb; color:#fff; border:none; padding:0 14px; border-radius:12px; font-weight:800; cursor:pointer;">जोड़ें</button>
+                    </div>
+                    <div id="search-suggestions-dropdown" class="suggestions-box"></div>
+                </div>
+                <div class="cart-wrapper">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #334155; padding-bottom: 8px; margin-bottom: 8px;">
+                        <b style="color:#38bdf8; font-size:13px;">🛍️ ग्राहक का बिल (Cart)</b>
+                        <button onclick="clearCart()" style="background:transparent; border:none; color:#ef4444; font-size:11px; font-weight:bold; cursor:pointer;">खाली करें 🗑️</button>
+                    </div>
+                    <div id="cart-items-container"><p style="text-align:center; color:#64748b; padding:12px 0; font-size:12px;">बारकोड स्कैन करें या नाम लिखकर जोड़ें...</p></div>
+
+                    <!-- 🏷️ EQUAL DISCOUNT INPUT -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:8px; border-top:1px dashed #334155; gap:8px;">
+                        <span style="font-size:12px; color:#fbbf24; font-weight:800;">🏷️ छूट / Discount (₹):</span>
+                        <input type="number" id="cart-discount-input" min="0" step="any" placeholder="0" oninput="renderCart()" style="width:95px; padding:6px 8px; border-radius:8px; border:1px solid #fbbf24; background:#090e17; color:#fbbf24; font-weight:800; text-align:right; font-size:13px;">
+                    </div>
+                    <div id="cart-subtotal-info" style="font-size:11px; color:#94a3b8; text-align:right; margin-top:4px; display:none;"></div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid #1e293b; padding-top: 8px; margin-top: 8px;">
+                        <span style="font-size:12px; color:#94a3b8;">कुल मात्रा: <b id="cart-total-qty" style="color:#fff;">0</b></span>
+                        <span style="font-size:13px; color:#94a3b8;">कुल बिल: <b id="cart-grand-total" style="color:#10b981; font-size:22px; margin-left:6px;">₹0.00</b></span>
+                    </div>
+                </div>
+                <input type="text" id="cust-name-input" class="input-box" placeholder="ग्राहक का नाम (उदा. सोहन कुमार)">
+                <div class="action-grid">
+                    <button type="button" class="btn-action btn-cash" onclick="checkoutSale('CASH')">💵 नकद मिला</button>
+                    <button type="button" class="btn-action btn-upi" onclick="showCounterUPI()">📲 UPI QR Code</button>
+                </div>
+                <div class="action-grid">
+                    <button type="button" class="btn-action btn-udhar" onclick="openUdharModal()">📒 उधारी में जोड़ें</button>
+                    <button type="button" class="btn-action btn-slip" onclick="openScreenSlip()">🧾 स्क्रीन पर्ची</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: STOCK + 1 TARIK MONTHLY PDF POPUP -->
+        <div id="view-stock" class="tab-view" style="display: none;">
+            <div id="monthly-pdf-popup" style="display:none; background:linear-gradient(135deg, #1e3a8a 0%, #065f46 100%); border:2px solid #fbbf24; border-radius:16px; padding:16px; margin-bottom:14px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.6);">
+                <div style="font-size:11px; color:#fde68a; font-weight:800; letter-spacing:1px;">🎉 नया महीना — पिछली बिक्री रिपोर्ट तैयार</div>
+                <h3 id="mp-title" style="color:#fff; font-size:17px; margin:6px 0;">Monthly Selling List</h3>
+                <p id="mp-summary" style="font-size:12.5px; color:#e2e8f0; margin-bottom:12px;"></p>
+                <button onclick="downloadPrevMonthPDF()" style="width:100%; background:#fbbf24; color:#090e17; border:none; padding:13px; border-radius:12px; font-size:14px; font-weight:900; cursor:pointer;">📥 Excel-Style PDF Download / Share</button>
+            </div>
+            <div class="ui-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div>
+                        <h4 style="color:#38bdf8;">📦 दुकान का स्टॉक</h4>
+                        <small style="color:#10b981; font-size:11px;">IndexedDB: <b id="stock-count-label">0 सामान</b></small>
+                    </div>
+                    <button onclick="openProductModal()" style="background:#10b981; color:#fff; border:none; padding:8px 12px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer;">➕ नया सामान</button>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr auto; gap:6px; margin-bottom:10px;">
+                    <button id="btn-filter-all" onclick="setStockFilter('ALL')" style="background:#2563eb; color:#fff; border:none; padding:8px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">📦 सभी</button>
+                    <button id="btn-filter-low" onclick="setStockFilter('LOW')" style="background:#182335; color:#ef4444; border:1px solid #ef4444; padding:8px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">🚨 कम स्टॉक (<span id="low-stock-count">0</span>)</button>
+                    <button onclick="shareMarketOrderWhatsApp()" style="background:#25d366; color:#fff; border:none; padding:8px 10px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">📲 आर्डर</button>
+                </div>
+                <input type="text" id="search-stock-input" class="input-box" placeholder="🔍 स्टॉक खोजें..." oninput="renderStockList()">
+                <div id="stock-list-container"></div>
+            </div>
+        </div>
+
+        <!-- TAB 3: KHATA -->
+        <div id="view-khata" class="tab-view" style="display: none;">
+            <div class="ui-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div>
+                        <h4 style="color:#fbbf24;">📒 ग्राहक उधारी खाता</h4>
+                        <small style="color:#94a3b8; font-size:10.5px;">पासबुक (+ लाल / - हरा) व Cash/Online जमा</small>
+                    </div>
+                    <button onclick="openNewCustomerKhata()" style="background:#2563eb; color:#fff; border:none; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer;">➕ नया खाता</button>
+                </div>
+                <input type="text" id="search-khata-input" class="input-box" placeholder="ग्राहक का नाम या नंबर खोजें..." oninput="renderKhataList()">
+                <div id="khata-list-container"></div>
+            </div>
+        </div>
+
+        <!-- TAB 4: REPORT -->
+        <div id="view-report" class="tab-view" style="display: none;">
+            <div class="ui-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <input type="date" id="report-filter-date" class="input-box" style="padding:6px; font-size:12px; width:auto; margin-bottom:0;" onchange="onDateFilterChanged()">
+                    <button onclick="resetDateFilterToday()" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer;">आज का देखें</button>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom: 10px;">
+                    <div style="background: rgba(37,99,235,0.15); border: 1px solid #3b82f6; border-radius: 12px; padding: 10px; text-align: center;">
+                        <span style="font-size: 10px; color:#93c5fd; font-weight:800; display:block;">📅 महीने की कुल बिक्री</span>
+                        <b style="font-size: 18px; color:#fff; margin-top:2px; display:block;" id="report-month-total">₹0.00</b>
+                    </div>
+                    <div style="background: rgba(16,185,129,0.15); border: 1px solid #10b981; border-radius: 12px; padding: 10px; text-align: center;">
+                        <span style="font-size: 10px; color:#6ee7b7; font-weight:800; display:block;">💰 महीने की कुल बचत</span>
+                        <b style="font-size: 18px; color:#34d399; margin-top:2px; display:block;" id="report-month-profit">₹0.00</b>
+                    </div>
+                </div>
+                <div style="background: linear-gradient(135deg, rgba(245,158,11,0.15) 0%, rgba(16,185,129,0.15) 100%); border: 1px solid #fbbf24; border-radius: 12px; padding: 10px 12px; display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
+                    <div><span style="font-size:10px; color:#fde68a; font-weight:bold; display:block;">आज की कुल बिक्री</span><b style="font-size:17px; color:#fff;" id="day-grand-sales">₹0.00</b></div>
+                    <div style="text-align:right;"><span style="font-size:10px; color:#6ee7b7; font-weight:bold; display:block;">✨ आज का असली मुनाफा</span><b style="font-size:19px; color:#10b981;" id="day-net-profit">₹0.00</b></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 12px; background: var(--panel-inner); padding: 8px 12px; border-radius: 8px;">
+                    <span>💵 नकद: <b id="day-cash-total" style="color:#fff;">₹0</b></span>
+                    <span>📲 UPI: <b id="day-upi-total" style="color:#8b5cf6;">₹0</b></span>
+                    <span>📒 उधारी: <b id="day-udhar-total" style="color:#f59e0b;">₹0</b></span>
+                </div>
+                <h5 style="color:#94a3b8; margin-bottom: 8px; text-transform:uppercase; font-size:11px;">आज का हिसाब व पर्चियां (टच करके QR देखें):</h5>
+                <div id="day-logs-container"></div>
+            </div>
+        </div>
+
+        <!-- TAB 5: BACKUP -->
+        <div id="view-backup" class="tab-view" style="display: none;">
+            <div class="ui-card">
+                <h4 style="color:#fbbf24; margin-bottom: 8px;">💾 असीमित डाटा बैकअप</h4>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                    <button onclick="copyFullBackupText()" style="background:#10b981; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">📋 कॉपी करें</button>
+                    <button onclick="sendBackupWhatsApp()" style="background:#25d366; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">📲 WhatsApp</button>
+                </div>
+                <textarea id="restore-code-box" class="input-box" rows="3" placeholder="बैकअप कोड यहाँ पेस्ट करें..."></textarea>
+                <button onclick="restoreFromFullText()" style="width:100%; background:#2563eb; color:#fff; border:none; padding:11px; border-radius:10px; font-weight:800; cursor:pointer;">🔄 डाटा रीस्टोर करें</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <button class="nav-btn active" id="bnav-billing" onclick="switchNavTab('billing')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg><span>बिलिंग</span></button>
+        <button class="nav-btn" id="bnav-stock" onclick="switchNavTab('stock')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg><span>स्टॉक</span></button>
+        <button class="nav-btn" id="bnav-khata" onclick="switchNavTab('khata')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>उधारी</span></button>
+        <button class="nav-btn" id="bnav-report" onclick="switchNavTab('report')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>मुनाफा</span></button>
+        <button class="nav-btn" id="bnav-backup" onclick="switchNavTab('backup')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>बैकअप</span></button>
+    </nav>
+        <!-- SCANNER MODAL -->
+    <div id="barcode-modal">
+        <div style="background:var(--panel); padding:16px; border-radius:18px; width:100%; max-width:340px; text-align:center;">
+            <h4 style="color:#38bdf8; margin-bottom:6px;">📷 बारकोड स्कैनर</h4>
+            <div id="reader"></div>
+            <button onclick="closeScanner()" style="margin-top:14px; width:100%; background:#ef4444; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">❌ बंद करें</button>
+        </div>
+    </div>
+
+    <!-- 📊 ITEM DETAILS MODAL -->
+    <div id="item-detail-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1850; overflow-y: auto; padding: 16px;">
+        <div style="background: var(--panel); border: 2px solid #38bdf8; border-radius: 18px; padding: 18px; max-width: 360px; margin: 20px auto;">
+            <h4 style="color:#38bdf8; font-size:16px; margin-bottom:10px;" id="id-item-name">📊 Item Details</h4>
+            <div class="stat-box">
+                <div class="stat-row"><span style="color:#94a3b8;">खरीद मूल्य (Purchase):</span><b id="id-buy">₹0</b></div>
+                <div class="stat-row"><span style="color:#94a3b8;">बिक्री मूल्य (Selling):</span><b id="id-sell" style="color:#10b981;">₹0</b></div>
+                <div class="stat-row"><span style="color:#94a3b8;">कुल जोड़ा गया (Total Added):</span><b id="id-added">0</b></div>
+                <div class="stat-row"><span style="color:#94a3b8;">अभी बचा है (Remaining):</span><b id="id-rem" style="color:#fbbf24;">0</b></div>
+            </div>
+            <div class="stat-box" style="border-color:#10b981;">
+                <small style="color:#10b981; font-weight:bold; display:block; margin-bottom:4px;">✅ अब तक की बिक्री</small>
+                <div class="stat-row"><span style="color:#94a3b8;">कितना बिका:</span><b id="id-sold-qty">0</b></div>
+                <div class="stat-row"><span style="color:#94a3b8;">कितने का बिका:</span><b id="id-sold-val">₹0</b></div>
+                <div class="stat-row"><span style="color:#94a3b8;">अब तक का मुनाफा:</span><b id="id-sold-prof" style="color:#10b981;">₹0</b></div>
+            </div>
+            <div class="stat-box" style="border-color:#fbbf24;">
+                <small style="color:#fbbf24; font-weight:bold; display:block; margin-bottom:4px;">📦 बचे हुए स्टॉक का हिसाब</small>
+                <div class="stat-row"><span style="color:#94a3b8;">बचा माल कितने का है:</span><b id="id-rem-val">₹0</b></div>
+                <div class="stat-row"><span style="color:#94a3b8;">उसमें कितना मुनाफा होगा:</span><b id="id-rem-prof" style="color:#fbbf24;">₹0</b></div>
+            </div>
+            <button onclick="document.getElementById('item-detail-modal').style.display='none'" style="width:100%; background:#334155; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer; margin-top:6px;">❌ बंद करें</button>
+        </div>
+    </div>
+
+    <!-- 💵 UDHAAR JAMA MODAL (CASH OR ONLINE) -->
+    <div id="jama-payment-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1850; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--panel); border: 2px solid #10b981; border-radius: 18px; padding: 20px; width: 100%; max-width: 340px;">
+            <h4 style="color:#10b981; margin-bottom:6px;" id="jp-cust-title">💵 उधारी जमा लें</h4>
+            <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;" id="jp-bal-label">बकाया: ₹0</p>
+            <input type="hidden" id="jp-khata-id">
+            <input type="number" id="jp-amount-input" class="input-box" placeholder="जमा राशि (₹)" step="any">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <button onclick="processKhataJama('CASH')" style="background:#10b981; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">💵 Cash जमा</button>
+                <button onclick="processKhataJama('UPI')" style="background:#8b5cf6; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">📲 Online जमा</button>
+            </div>
+            <button onclick="document.getElementById('jama-payment-modal').style.display='none'" style="width:100%; background:#334155; color:#fff; border:none; padding:10px; border-radius:10px; font-weight:700; cursor:pointer;">रद्द करें</button>
+        </div>
+    </div>
+
+    <!-- WHATSAPP SEND MODAL -->
+    <div id="whatsapp-send-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1800; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--panel); border: 2px solid #25d366; border-radius: 18px; padding: 20px; width: 100%; max-width: 340px;">
+            <h4 style="color: #25d366; margin-bottom: 12px;">📲 WhatsApp पर भेजें</h4>
+            <input type="text" id="wa-modal-name" class="input-box" placeholder="ग्राहक का नाम">
+            <input type="tel" inputmode="numeric" id="wa-modal-phone" class="input-box" placeholder="WhatsApp नंबर (10 अंक)">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button onclick="processSendWhatsApp()" style="background: #25d366; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer;">🚀 भेजें</button>
+                <button onclick="document.getElementById('whatsapp-send-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">रद्द करें</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD / EDIT PRODUCT MODAL -->
+    <div id="product-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1500; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--panel); border: 2px solid #38bdf8; border-radius: 18px; padding: 20px; width: 100%; max-width: 350px;">
+            <h4 style="color: #38bdf8; margin-bottom: 12px;" id="prod-modal-title">➕ नया सामान जोड़ें</h4>
+            <input type="hidden" id="prod-edit-id">
+            <div style="display:flex; gap:6px; margin-bottom:8px;">
+                <input type="text" id="prod-barcode" class="input-box" placeholder="बारकोड..." style="margin-bottom:0;">
+                <button onclick="openScanner('stock')" style="background:#0284c7; color:#fff; border:none; padding:0 12px; border-radius:10px; cursor:pointer;">📷</button>
+            </div>
+            <input type="text" id="prod-name" class="input-box" placeholder="सामान का नाम">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <input type="number" id="prod-buy" class="input-box" placeholder="खरीद मूल्य ₹" step="any">
+                <input type="number" id="prod-sell" class="input-box" placeholder="बिक्री मूल्य ₹" step="any">
+            </div>
+            <input type="number" id="prod-qty" class="input-box" placeholder="स्टॉक मात्रा (बचा हुआ)" step="any">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button onclick="saveProductItem()" style="background: #10b981; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer;">💾 सेव</button>
+                <button onclick="document.getElementById('product-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">रद्द</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN SLIP MODAL -->
+    <div id="screen-slip-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.97); z-index: 1600; overflow-y: auto; padding: 16px;">
+        <div style="background: #ffffff; color: #0f172a; border-radius: 18px; padding: 20px; max-width: 350px; margin: 20px auto; font-family: monospace;" id="store-slip-paper">
+            <div style="text-align: center; border-bottom: 2px dashed #94a3b8; padding-bottom: 10px; margin-bottom: 10px;">
+                <h3 style="font-size: 16px; font-weight: 900;">SONA STATIONERY STORE</h3>
+                <p style="font-size: 10px; color:#475569;" id="slip-time">Date</p>
+                <p style="font-size: 12px; font-weight:bold;"><b>ग्राहक:</b> <span id="slip-customer"></span></p>
+            </div>
+            <div id="slip-items-table" style="font-size: 12px; border-bottom: 2px dashed #94a3b8; padding-bottom: 10px; margin-bottom: 10px;"></div>
+            <div id="slip-discount-row" style="font-size: 12px; color:#dc2626; font-weight:bold; margin-bottom:6px; display:none;"></div>
+            <div style="font-size: 16px; font-weight: 900; margin-bottom: 10px; display:flex; justify-content:space-between; background:#f1f5f9; padding:6px 8px; border-radius:6px;">
+                <span>कुल बिल:</span>
+                <span id="slip-total-amount" style="color:#059669;">₹0.00</span>
+            </div>
+            <div style="text-align: center;">
+                <img id="slip-qr-img" src="" style="width: 140px; height: 140px; margin: 0 auto 6px auto; display: block;" alt="UPI QR">
+                <p style="font-size: 10px; color:#64748b;">UPI: Q053132936@ybl</p>
+            </div>
+        </div>
+        <div style="max-width: 350px; margin: 0 auto 10px auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button onclick="openWhatsAppModal()" style="background: #25d366; color: #fff; border: none; padding: 13px; border-radius: 12px; font-weight: 800; cursor: pointer;">📲 WhatsApp</button>
+            <button onclick="saveBillAsPhoto()" style="background: #10b981; color: #fff; border: none; padding: 13px; border-radius: 12px; font-weight: 800; cursor: pointer;">📸 फोटो सेव</button>
+        </div>
+        <div style="max-width: 350px; margin: 0 auto 30px auto;">
+            <button onclick="document.getElementById('screen-slip-modal').style.display='none'" style="width: 100%; background: #334155; color: #fff; border: none; padding: 12px; border-radius: 12px; font-weight: bold; cursor: pointer;">❌ बंद करें</button>
+        </div>
+    </div>
+
+    <!-- KHATA DETAIL, COUNTER UPI & UDHAAR MODALS -->
+    <div id="khata-detail-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1700; overflow-y: auto; padding: 16px;">
+        <div style="background: var(--panel); border: 2px solid #fbbf24; border-radius: 18px; padding: 18px; max-width: 360px; margin: 20px auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed #334155; padding-bottom:10px; margin-bottom:10px;">
+                <div><h4 style="color:#fbbf24; font-size:16px;" id="kd-cust-name">👤 ग्राहक</h4><small style="color:#94a3b8;" id="kd-cust-phone">📞</small></div>
+                <div style="text-align:right;"><span style="font-size:10px; color:#94a3b8;">बकाया</span><b style="font-size:18px; color:#ef4444;" id="kd-cust-balance">₹0.00</b></div>
+            </div>
+            <div id="kd-items-list" style="max-height: 320px; overflow-y: auto; margin-bottom: 14px; font-size: 12.5px;"></div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                <button id="kd-wa-btn" style="background:#25d366; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">📲 WhatsApp</button>
+                <button onclick="document.getElementById('khata-detail-modal').style.display='none'" style="background:#334155; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:700; cursor:pointer;">❌ बंद</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="counter-upi-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1600; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--panel); border: 2px solid #38bdf8; border-radius: 20px; padding: 22px; width: 100%; max-width: 340px; text-align: center;">
+            <h3 style="color: #38bdf8; margin-bottom: 4px;">Sona Stationery</h3>
+            <p style="font-size:11px; color:#94a3b8; margin-bottom:10px;">UPI: <b>Q053132936@ybl</b></p>
+            <div style="background: #ffffff; padding: 10px; border-radius: 14px; display: inline-block; margin-bottom: 12px;">
+                <img id="counter-qr-img" src="" style="width: 200px; height: 200px; display: block;" alt="UPI QR">
+            </div>
+            <div style="font-size: 24px; font-weight: 900; color: #10b981; margin-bottom: 16px;" id="counter-qr-amount">₹0.00</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button onclick="confirmUPIPaid()" style="background: var(--success); color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer;">✅ Paid</button>
+                <button onclick="document.getElementById('counter-upi-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">बंद</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="udhar-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.95); z-index: 1600; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; width: 100%; max-width: 340px;">
+            <h4 style="color: #fbbf24; margin-bottom: 12px;">📒 उधारी में जोड़ें</h4>
+            <input type="text" id="udhar-cust-name" class="input-box" placeholder="ग्राहक का नाम">
+            <input type="tel" id="udhar-cust-phone" class="input-box" placeholder="मोबाइल नंबर (10 अंक)">
+            <div style="font-size: 16px; font-weight: 800; color: #fbbf24; margin-bottom: 14px;" id="udhar-total-label">उधारी: ₹0.00</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button onclick="confirmSaveUdhar()" style="background: #d97706; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer;">💾 सेव</button>
+                <button onclick="document.getElementById('udhar-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">रद्द</button>
+            </div>
+        </div>
+    </div>
+        <script>
+        var UPI_ID = "Q053132936@ybl";
+        var STORE_NAME = "SONA STATIONERY STORE";
+        var PROPRIETOR = "Pro. Rajan Kumar";
+        var TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+
+        var productsCache = [], salesCache = [], khataCache = [], cart = [];
+        var currentSlipContext = { items: [], total: 0, discount: 0, customer: "सम्मानित ग्राहक", dateTime: "", mode: "" };
+        var activeScannerMode = "billing", html5QrScanner = null, isScannerBusy = false, selectedFilterDate = "", stockFilterMode = "ALL";
+        var pendingReportMonthKey = "", pendingReportMonthLabel = "";
+        var DB_NAME = "SonaStationeryDB_v4", DB_VERSION = 1, dbInstance = null;
+
+        function initIndexedDB() {
+            return new Promise((resolve, reject) => {
+                var req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onupgradeneeded = function(e) {
+                    var db = e.target.result;
+                    if (!db.objectStoreNames.contains("products")) db.createObjectStore("products", { keyPath: "id" });
+                    if (!db.objectStoreNames.contains("sales")) db.createObjectStore("sales", { keyPath: "id" });
+                    if (!db.objectStoreNames.contains("khata")) db.createObjectStore("khata", { keyPath: "id" });
+                };
+                req.onsuccess = e => { dbInstance = e.target.result; resolve(dbInstance); };
+                req.onerror = e => reject(e);
+            });
+        }
+        function idbGetAll(s) {
+            return new Promise((res, rej) => {
+                if (!dbInstance) return res([]);
+                var req = dbInstance.transaction(s, "readonly").objectStore(s).getAll();
+                req.onsuccess = () => res(req.result || []); req.onerror = () => rej(req.error);
+            });
+        }
+        function idbPut(s, item) {
+            return new Promise((res, rej) => {
+                var req = dbInstance.transaction(s, "readwrite").objectStore(s).put(item);
+                req.onsuccess = () => res(true); req.onerror = () => rej(req.error);
+            });
+        }
+        function idbDelete(s, id) {
+            return new Promise((res, rej) => {
+                var req = dbInstance.transaction(s, "readwrite").objectStore(s).delete(id);
+                req.onsuccess = () => res(true); req.onerror = () => rej(req.error);
+            });
+        }
+        function idbClearStore(s) {
+            return new Promise((res, rej) => {
+                var req = dbInstance.transaction(s, "readwrite").objectStore(s).clear();
+                req.onsuccess = () => res(true); req.onerror = () => rej(req.error);
+            });
+        }
+
+        async function syncFromIndexedDB() {
+            productsCache = await idbGetAll("products");
+            salesCache = await idbGetAll("sales");
+            khataCache = await idbGetAll("khata");
+            salesCache.sort((a, b) => b.id - a.id);
+            renderStockList(); renderKhataList(); renderDailyReport(); checkMonthlyReportPopup();
+        }
+
+        function cleanBarcodeString(val) { return val ? String(val).trim().replace(/[\r\n\t\s]/g, '').replace(/[^0-9a-zA-Z\-_]/g, '') : ""; }
+        function findProductByBarcode(code) { var c = cleanBarcodeString(code); return c ? productsCache.find(i => cleanBarcodeString(i.barcode || i.code) === c) : null; }
+
+        function onItemSearchInput(keyword) {
+            var box = document.getElementById("search-suggestions-dropdown");
+            if (!keyword || !keyword.trim()) { box.style.display = "none"; return; }
+            var q = keyword.toLowerCase().trim();
+            var matches = productsCache.filter(p => String(p.name || "").toLowerCase().includes(q) || cleanBarcodeString(p.barcode).includes(q));
+            if (matches.length === 0) { box.style.display = "none"; return; }
+            box.innerHTML = "";
+            matches.slice(0, 6).forEach(item => {
+                var div = document.createElement("div"); div.className = "suggestion-item";
+                div.innerHTML = `<b>${item.name}</b> <span style="color:#10b981; float:right;">₹${item.sellPrice}</span>`;
+                div.onclick = () => { triggerBeep(); addItemToCart(item, 1); document.getElementById("manual-scan-input").value = ""; box.style.display = "none"; };
+                box.appendChild(div);
+            });
+            box.style.display = "block";
+        }
+
+        async function openScanner(mode = "billing") {
+            if (typeof Html5Qrcode === "undefined") { alert("इन्टरनेट चेक करें!"); return; }
+            if (isScannerBusy) return;
+            isScannerBusy = true; activeScannerMode = mode;
+            document.getElementById("barcode-modal").style.display = "flex";
+            setTimeout(async () => {
+                try {
+                    if (html5QrScanner) { try { if (html5QrScanner.isScanning) await html5QrScanner.stop(); await html5QrScanner.clear(); } catch(e){} html5QrScanner = null; }
+                    html5QrScanner = new Html5Qrcode("reader");
+                    await html5QrScanner.start({ facingMode: "environment" }, { fps: 15, qrbox: { width: 250, height: 160 } }, onBarcodeDetected);
+                } catch (err) { alert("कैमरा एक्सेस नहीं मिला!"); closeScanner(); } finally { isScannerBusy = false; }
+            }, 300);
+        }
+        async function closeScanner() {
+            if (html5QrScanner) { try { if (html5QrScanner.isScanning) await html5QrScanner.stop(); await html5QrScanner.clear(); } catch(e){} html5QrScanner = null; }
+            document.getElementById("barcode-modal").style.display = "none";
+        }
+        function onBarcodeDetected(decodedText) {
+            var cleanCode = cleanBarcodeString(decodedText);
+            if (!cleanCode) return;
+            triggerBeep();
+            if (activeScannerMode === "billing") {
+                var found = findProductByBarcode(cleanCode);
+                if (found) { addItemToCart(found, 1); closeScanner(); }
+                else { closeScanner(); if (confirm(`❌ बारकोड [${cleanCode}] दर्ज नहीं है! नया जोड़ें?`)) openProductModal(null, cleanCode); }
+            } else if (activeScannerMode === "stock") {
+                var inp = document.getElementById("prod-barcode"); if (inp) inp.value = cleanCode; closeScanner();
+            }
+        }
+        function addByManualBarcode() {
+            var raw = document.getElementById("manual-scan-input").value.trim();
+            if (!raw) return;
+            var found = findProductByBarcode(raw) || productsCache.find(p => String(p.name || "").toLowerCase().includes(raw.toLowerCase()));
+            if (found) { triggerBeep(); addItemToCart(found, 1); document.getElementById("manual-scan-input").value = ""; document.getElementById("search-suggestions-dropdown").style.display = "none"; }
+            else if (confirm(`❌ "${raw}" नहीं मिला। नया सामान जोड़ें?`)) openProductModal(null, cleanBarcodeString(raw));
+        }
+
+        function addItemToCart(item, addQty = 1) {
+            var existing = cart.find(c => c.id === item.id);
+            if (existing) { existing.qty = parseFloat((existing.qty + addQty).toFixed(2)); existing.rawTotal = existing.qty * existing.sellPrice; }
+            else cart.push({ id: item.id, barcode: cleanBarcodeString(item.barcode), name: item.name, buyPrice: item.buyPrice || 0, sellPrice: item.sellPrice, qty: addQty, rawTotal: item.sellPrice * addQty });
+            renderCart();
+        }
+        function stepCartQty(idx, dir) {
+            var item = cart[idx]; if (!item) return;
+            if (dir === "PLUS") item.qty = item.qty === 0.5 ? 1 : parseFloat((item.qty + 1).toFixed(2));
+            else if (dir === "MINUS") { if (item.qty > 1) item.qty = parseFloat((item.qty - 1).toFixed(2)); else if (item.qty === 1) item.qty = 0.5; else { cart.splice(idx, 1); renderCart(); return; } }
+            else if (dir === "HALF") item.qty = parseFloat((item.qty + 0.5).toFixed(2));
+            item.rawTotal = item.qty * item.sellPrice; renderCart();
+        }
+        function removeCartItemByIndex(idx) { cart.splice(idx, 1); renderCart(); }
+        function clearCart() { cart = []; var dInp = document.getElementById("cart-discount-input"); if (dInp) dInp.value = ""; renderCart(); }
+
+        function getCartTotals() {
+            var totalQty = 0, subTotal = 0, rawProfit = 0;
+            cart.forEach(c => {
+                var rTot = c.rawTotal !== undefined ? c.rawTotal : (c.qty * c.sellPrice);
+                totalQty += c.qty; subTotal += rTot; rawProfit += (c.sellPrice - (c.buyPrice || 0)) * c.qty;
+            });
+            var dInp = document.getElementById("cart-discount-input");
+            var disc = Math.max(0, parseFloat(dInp ? dInp.value : 0) || 0);
+            if (disc > subTotal) disc = subTotal;
+
+            var eachCut = cart.length > 0 ? (disc / cart.length) : 0;
+            var adjustedItems = cart.map(c => {
+                var rTot = c.rawTotal !== undefined ? c.rawTotal : (c.qty * c.sellPrice);
+                var finalTot = Math.max(0, rTot - eachCut);
+                var effRate = c.qty > 0 ? (finalTot / c.qty) : c.sellPrice;
+                return { ...c, rawTotal: rTot, discountShare: parseFloat(eachCut.toFixed(2)), effectiveRate: parseFloat(effRate.toFixed(2)), total: parseFloat(finalTot.toFixed(2)) };
+            });
+
+            var grandTotal = Math.max(0, subTotal - disc);
+            var totalProfit = rawProfit - disc;
+            return { totalQty, subTotal, discount: disc, grandTotal, totalProfit, adjustedItems };
+        }
+
+        function renderCart() {
+            var container = document.getElementById("cart-items-container");
+            var totalQtyEl = document.getElementById("cart-total-qty"), grandTotalEl = document.getElementById("cart-grand-total"), subInfo = document.getElementById("cart-subtotal-info");
+            if (cart.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#64748b; padding:12px 0; font-size:12px;">बारकोड स्कैन करें या नाम लिखकर जोड़ें...</p>';
+                totalQtyEl.innerText = "0"; grandTotalEl.innerText = "₹0.00";
+                if (subInfo) subInfo.style.display = "none";
+                return;
+            }
+            container.innerHTML = "";
+            var { totalQty, subTotal, discount, grandTotal, adjustedItems } = getCartTotals();
+
+            adjustedItems.forEach((c, idx) => {
+                var div = document.createElement("div"); div.className = "cart-row";
+                var cutNote = c.discountShare > 0 ? ` <span style="color:#fbbf24;">(-₹${c.discountShare.toFixed(1)})</span>` : "";
+                div.innerHTML = `<div style="flex:1;"><b style="color:#fff; font-size:13px;">${c.name}</b><br><small style="color:#94a3b8;">₹${c.sellPrice.toFixed(1)} × ${c.qty}${cutNote}</small></div>
+                    <div style="display:flex; align-items:center; gap:5px;"><div class="qty-control">
+                        <button class="qty-btn" onclick="stepCartQty(${idx}, 'MINUS')">−</button><b style="font-size:12.5px; color:#fff; min-width:26px; text-align:center;">${c.qty}</b>
+                        <button class="qty-btn" onclick="stepCartQty(${idx}, 'PLUS')">+</button><button class="qty-btn half-btn" onclick="stepCartQty(${idx}, 'HALF')">+0.5</button>
+                    </div><b style="color:#10b981; font-size:13.5px; min-width:52px; text-align:right;">₹${c.total.toFixed(2)}</b>
+                    <button onclick="removeCartItemByIndex(${idx})" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#ef4444; border-radius:6px; padding:3px 6px; font-size:11px; cursor:pointer;">✕</button></div>`;
+                container.appendChild(div);
+            });
+
+            if (subInfo) {
+                if (discount > 0) {
+                    subInfo.style.display = "block";
+                    subInfo.innerText = `Subtotal: ₹${subTotal.toFixed(2)} | Discount: -₹${discount.toFixed(2)} (प्रति आइटम -₹${(discount / cart.length).toFixed(2)})`;
+                } else subInfo.style.display = "none";
+            }
+            totalQtyEl.innerText = parseFloat(totalQty.toFixed(2));
+            grandTotalEl.innerText = "₹" + grandTotal.toFixed(2);
+        }
+    </script>
+        <script>
+        function makeFallbackQRDataURL(text, size = 220) {
+            var canvas = document.createElement("canvas");
+            canvas.width = size; canvas.height = size;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, size, size);
+            var n = 25, pad = 16, cell = Math.floor((size - pad * 2) / n), offset = Math.floor((size - cell * n) / 2);
+            function drawFinder(gx, gy) {
+                ctx.fillStyle = "#000000"; ctx.fillRect(offset + gx * cell, offset + gy * cell, cell * 7, cell * 7);
+                ctx.fillStyle = "#ffffff"; ctx.fillRect(offset + (gx + 1) * cell, offset + (gy + 1) * cell, cell * 5, cell * 5);
+                ctx.fillStyle = "#000000"; ctx.fillRect(offset + (gx + 2) * cell, offset + (gy + 2) * cell, cell * 3, cell * 3);
+            }
+            drawFinder(0, 0); drawFinder(n - 7, 0); drawFinder(0, n - 7);
+            var hash = 2166136261;
+            for (var i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+            ctx.fillStyle = "#000000";
+            for (var r = 0; r < n; r++) {
+                for (var c = 0; c < n; c++) {
+                    if ((r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8)) continue;
+                    var bitSeed = (hash ^ (r * 73856093) ^ (c * 19349663) ^ (text.charCodeAt((r * n + c) % text.length) * 83492791)) >>> 0;
+                    if (bitSeed % 2 === 0) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+                }
+            }
+            return canvas.toDataURL("image/png");
+        }
+
+        function setQRCodeImage(imgEl, upiUrl, pxSize = 220) {
+            if (!imgEl) return;
+            var fallbackSrc = makeFallbackQRDataURL(upiUrl, pxSize);
+            imgEl.onerror = function() { imgEl.onerror = null; imgEl.src = fallbackSrc; };
+            imgEl.src = fallbackSrc;
+            var onlineImg = new Image();
+            onlineImg.onload = function() { imgEl.src = onlineImg.src; };
+            onlineImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=${pxSize}x${pxSize}&data=${encodeURIComponent(upiUrl)}`;
+        }
+
+        async function checkoutSale(paymentMode = "CASH") {
+            if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
+            var { totalQty, discount, grandTotal, totalProfit, adjustedItems } = getCartTotals();
+            var cust = document.getElementById("cust-name-input").value.trim() || "नकद पर्ची";
+            for (let c of cart) {
+                var prod = productsCache.find(p => p.id === c.id);
+                if (prod) { prod.stockQty = Math.max(0, parseFloat((prod.stockQty - c.qty).toFixed(2))); await idbPut("products", prod); }
+            }
+            var now = new Date();
+            var saleItem = { id: Date.now(), cart: adjustedItems, discount, customer: cust, totalQty, total: grandTotal, profit: totalProfit, mode: paymentMode, date: getFormattedDate(now), monthKey: getCurrentMonthKey(now), time: getFormattedTime(now) };
+            await idbPut("sales", saleItem); salesCache.unshift(saleItem);
+            triggerBeep(); alert(`✅ बिक्री पूरी हुई! (${paymentMode})\nकुल रकम: ₹${grandTotal.toFixed(2)}\nमुनाफा: ₹${totalProfit.toFixed(2)}`);
+            clearCart(); document.getElementById("cust-name-input").value = "";
+            renderStockList(); renderDailyReport();
+        }
+
+        function showCounterUPI() {
+            if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
+            var { grandTotal } = getCartTotals();
+            var upiUrl = `upi://pay?pa=${UPI_ID}&pn=Sona%20Store&am=${Number(grandTotal).toFixed(2)}&cu=INR`;
+            setQRCodeImage(document.getElementById("counter-qr-img"), upiUrl, 220);
+            document.getElementById("counter-qr-amount").innerText = "₹" + Number(grandTotal).toFixed(2);
+            document.getElementById("counter-upi-modal").style.display = "flex";
+        }
+        function confirmUPIPaid() { document.getElementById("counter-upi-modal").style.display = "none"; checkoutSale('UPI'); }
+
+        function populateAndShowSlipModal(itemsList, grandTotal, customerName, dateTimeStr, modeText, discAmt = 0) {
+            currentSlipContext = { items: itemsList, total: grandTotal, discount: discAmt, customer: customerName, dateTime: dateTimeStr, mode: modeText };
+            document.getElementById("slip-time").innerText = `Date: ${dateTimeStr}`;
+            document.getElementById("slip-customer").innerText = customerName;
+            document.getElementById("slip-total-amount").innerText = `₹${Number(grandTotal).toFixed(2)}`;
+            var dRow = document.getElementById("slip-discount-row");
+            if (discAmt > 0) { dRow.style.display = "block"; dRow.innerText = `छूट / Discount: -₹${Number(discAmt).toFixed(2)}`; }
+            else dRow.style.display = "none";
+
+            var html = `<div style="display:flex; justify-content:space-between; font-weight:bold; border-bottom:1px solid #cbd5e1; padding-bottom:3px; margin-bottom:4px;"><span>सामान</span><span>रकम</span></div>`;
+            itemsList.forEach((c, idx) => {
+                var t = c.total !== undefined ? c.total : (c.qty * c.sellPrice);
+                html += `<div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span>${idx+1}. ${c.name} (${c.qty}×₹${c.sellPrice})</span><b>₹${Number(t).toFixed(2)}</b></div>`;
+            });
+            document.getElementById("slip-items-table").innerHTML = html;
+            var upiUrl = `upi://pay?pa=${UPI_ID}&pn=Sona%20Store&am=${Number(grandTotal).toFixed(2)}&cu=INR`;
+            setQRCodeImage(document.getElementById("slip-qr-img"), upiUrl, 150);
+            document.getElementById("screen-slip-modal").style.display = "block";
+        }
+        function openScreenSlip() {
+            if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
+            var { grandTotal, discount, adjustedItems } = getCartTotals(), now = new Date();
+            populateAndShowSlipModal(adjustedItems, grandTotal, document.getElementById("cust-name-input").value.trim() || "ग्राहक", `${getFormattedDate(now)}, ${getFormattedTime(now)}`, "", discount);
+        }
+        function openHistoricalSlip(saleId) {
+            var s = salesCache.find(x => x.id === saleId); if (!s) return;
+            triggerBeep(); populateAndShowSlipModal(s.cart || [], s.total || 0, s.customer || "ग्राहक", `${s.date}, ${s.time}`, s.mode || "CASH", s.discount || 0);
+        }
+
+        async function saveBillAsPhoto() {
+            var paper = document.getElementById("store-slip-paper");
+            if (!paper) return;
+            if (typeof html2canvas !== "undefined") {
+                try {
+                    var canvas = await html2canvas(paper, { useCORS: true, scale: 2, backgroundColor: "#ffffff" });
+                    var blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+                    if (blob) {
+                        var fileName = `Sona_Bill_${Date.now()}.png`;
+                        var imgFile = new File([blob], fileName, { type: "image/png" });
+                        if (navigator.canShare && navigator.canShare({ files: [imgFile] })) {
+                            await navigator.share({ title: "Sona Stationery Bill", files: [imgFile] });
+                            return;
+                        }
+                    }
+                } catch (err) {}
+            }
+            alert("📱 APK me direct file download block hai. WhatsApp ya Screenshot se bill bhej/save karein.");
+            openWhatsAppModal();
+        }
+
+        function openWhatsAppModal() {
+            if (!currentSlipContext.items || currentSlipContext.items.length === 0) { alert("कोई बिल नहीं है!"); return; }
+            document.getElementById("wa-modal-name").value = currentSlipContext.customer !== "ग्राहक" ? currentSlipContext.customer : "";
+            document.getElementById("wa-modal-phone").value = "";
+            document.getElementById("whatsapp-send-modal").style.display = "flex";
+        }
+        function processSendWhatsApp() {
+            var custName = document.getElementById("wa-modal-name").value.trim() || "सम्मानित ग्राहक";
+            var phone = document.getElementById("wa-modal-phone").value.replace(/[^0-9]/g, '');
+            if (!phone || phone.length < 10) { alert("10 अंकों का सही नंबर लिखें!"); return; }
+            var clean = phone.length === 10 ? "91" + phone : phone;
+            var list = "";
+            currentSlipContext.items.forEach((c, idx) => { list += `${idx+1}. *${c.name}* (${c.qty} × ₹${c.sellPrice}) = ₹${(c.total || c.qty * c.sellPrice).toFixed(2)}\n`; });
+            var discLine = currentSlipContext.discount > 0 ? `🏷️ *छूट:* -₹${Number(currentSlipContext.discount).toFixed(2)}\n` : "";
+            var msg = `📦 *${STORE_NAME}*\n👑 ${PROPRIETOR}\n👤 *ग्राहक:* *${custName}*\n🕒 *तारीख:* ${currentSlipContext.dateTime}\n--------------------------------\n${list}--------------------------------\n${discLine}💰 *कुल बिल:* *₹${Number(currentSlipContext.total).toFixed(2)}*\n📲 *UPI ID (Copy करें):* ${UPI_ID}\n\n🙏 धन्यवाद! फिर पधारें।`;
+            document.getElementById("whatsapp-send-modal").style.display = "none";
+            window.location.href = `https://api.whatsapp.com/send?phone=${clean}&text=${encodeURIComponent(msg)}`;
+        }
+
+        function setStockFilter(mode) {
+            stockFilterMode = mode;
+            document.getElementById("btn-filter-all").style.background = mode === "ALL" ? "#2563eb" : "#182335";
+            document.getElementById("btn-filter-low").style.background = mode === "LOW" ? "#ef4444" : "#182335";
+            renderStockList();
+        }
+        function shareMarketOrderWhatsApp() {
+            var lowItems = productsCache.filter(p => (p.stockQty || 0) <= 5);
+            if (lowItems.length === 0) { alert("सब ठीक है! कोई कम स्टॉक नहीं है।"); return; }
+            var list = lowItems.map((p, i) => `${i+1}. *${p.name}* (${p.stockQty} पीस)`).join("\n");
+            window.location.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(`🛒 *बाजार आर्डर लिस्ट*\n\n${list}`)}`;
+        }
+        function openProductModal(editId = null, prefilledBarcode = "") {
+            document.getElementById("prod-edit-id").value = editId || "";
+            document.getElementById("prod-barcode").value = prefilledBarcode || "";
+            document.getElementById("prod-name").value = ""; document.getElementById("prod-buy").value = "";
+            document.getElementById("prod-sell").value = ""; document.getElementById("prod-qty").value = "10";
+            if (editId) {
+                var p = productsCache.find(x => x.id === editId);
+                if (p) { document.getElementById("prod-barcode").value = p.barcode; document.getElementById("prod-name").value = p.name; document.getElementById("prod-buy").value = p.buyPrice; document.getElementById("prod-sell").value = p.sellPrice; document.getElementById("prod-qty").value = p.stockQty; }
+            }
+            document.getElementById("product-modal").style.display = "flex";
+        }
+        async function saveProductItem() {
+            var id = document.getElementById("prod-edit-id").value;
+            var barcode = cleanBarcodeString(document.getElementById("prod-barcode").value);
+            var name = document.getElementById("prod-name").value.trim();
+            var buy = parseFloat(document.getElementById("prod-buy").value) || 0;
+            var sell = parseFloat(document.getElementById("prod-sell").value) || 0;
+            var qty = parseFloat(document.getElementById("prod-qty").value) || 0;
+            if (!barcode || !name || sell <= 0) { alert("कृपया बारकोड, नाम और बिक्री मूल्य भरें!"); return; }
+
+            var totalAdded = qty;
+            if (id) {
+                var oldP = productsCache.find(x => x.id == id);
+                if (oldP) {
+                    var prevAdded = oldP.totalAddedQty !== undefined ? oldP.totalAddedQty : oldP.stockQty;
+                    var diff = qty - (oldP.stockQty || 0);
+                    totalAdded = diff > 0 ? parseFloat((prevAdded + diff).toFixed(2)) : prevAdded;
+                }
+            }
+            var item = { id: id ? parseFloat(id) : Date.now(), barcode, name, buyPrice: buy, sellPrice: sell, stockQty: qty, totalAddedQty: totalAdded };
+            await idbPut("products", item); await syncFromIndexedDB();
+            document.getElementById("product-modal").style.display = "none"; alert("✅ सामान सेव हो गया!");
+        }
+        async function deleteProductItem(id) {
+            if (!confirm("क्या आप इस सामान को हटाना चाहते हैं?")) return;
+            await idbDelete("products", id); await syncFromIndexedDB();
+        }
+        function openItemDetailsModal(id) {
+            var p = productsCache.find(x => x.id === id); if (!p) return;
+            var buy = p.buyPrice || 0, sell = p.sellPrice || 0, rem = p.stockQty || 0;
+            var added = p.totalAddedQty !== undefined ? p.totalAddedQty : rem;
+            if (added < rem) added = rem;
+            var sold = parseFloat(Math.max(0, added - rem).toFixed(2));
+            var margin = sell - buy;
+
+            document.getElementById("id-item-name").innerText = "📊 " + p.name;
+            document.getElementById("id-buy").innerText = "₹" + buy.toFixed(2);
+            document.getElementById("id-sell").innerText = "₹" + sell.toFixed(2);
+            document.getElementById("id-added").innerText = added + " पीस";
+            document.getElementById("id-rem").innerText = rem + " पीस";
+            document.getElementById("id-sold-qty").innerText = sold + " पीस";
+            document.getElementById("id-sold-val").innerText = "₹" + (sold * sell).toFixed(2);
+            document.getElementById("id-sold-prof").innerText = "₹" + (sold * margin).toFixed(2);
+            document.getElementById("id-rem-val").innerText = "₹" + (rem * sell).toFixed(2);
+            document.getElementById("id-rem-prof").innerText = "₹" + (rem * margin).toFixed(2);
+            document.getElementById("item-detail-modal").style.display = "block";
+        }
+        function renderStockList() {
+            var query = (document.getElementById("search-stock-input").value || "").toLowerCase().trim();
+            var container = document.getElementById("stock-list-container");
+            var lowItems = productsCache.filter(p => (p.stockQty || 0) <= 5);
+            document.getElementById("low-stock-count").innerText = lowItems.length;
+            document.getElementById("stock-count-label").innerText = `${productsCache.length} सामान`;
+            if (!container) return; container.innerHTML = "";
+            var baseList = stockFilterMode === "LOW" ? lowItems : productsCache;
+            var filtered = baseList.filter(p => String(p.name || "").toLowerCase().includes(query) || cleanBarcodeString(p.barcode).includes(query));
+            if (filtered.length === 0) { container.innerHTML = '<p style="text-align:center; padding:15px; color:#64748b;">कोई सामान नहीं मिला।</p>'; return; }
+            filtered.forEach(p => {
+                var isLow = (p.stockQty || 0) <= 5;
+                var div = document.createElement("div");
+                div.style.cssText = `background:var(--panel-inner); padding:10px 12px; border-radius:12px; margin-bottom:8px; border:1px solid ${isLow ? '#ef4444' : '#1e293b'}; display:flex; justify-content:space-between; align-items:center;`;
+                div.innerHTML = `<div><b style="color:#fff;">${p.name}</b> ${isLow ? '<span style="background:#ef4444; color:#fff; font-size:9px; padding:2px 5px; border-radius:4px;">कम</span>' : ''}<br>
+                    <small style="color:#38bdf8;">📟 ${p.barcode}</small> • <small style="color:#10b981;">₹${p.sellPrice}</small> • <small style="color:#fbbf24;">स्टॉक: ${p.stockQty}</small></div>
+                    <div style="display:flex; gap:5px;">
+                        <button onclick="openItemDetailsModal(${p.id})" style="background:#0284c7; color:#fff; border:none; padding:6px 9px; border-radius:6px; cursor:pointer;">📊</button>
+                        <button onclick="openProductModal(${p.id})" style="background:#2563eb; color:#fff; border:none; padding:6px 9px; border-radius:6px; cursor:pointer;">✏️</button>
+                        <button onclick="deleteProductItem(${p.id})" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#ef4444; padding:6px 9px; border-radius:6px; cursor:pointer;">🗑️</button>
+                    </div>`;
+                container.appendChild(div);
+            });
+        }
+    </script>
+            <script>
+        function isTwoDaysDue(cust) {
+            if (!cust || (cust.balance || 0) <= 0) return false;
+            if (!cust.lastReminderAt) return true;
+            return (Date.now() - Number(cust.lastReminderAt)) >= TWO_DAYS_MS;
+        }
+        function openUdharModal() {
+            if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
+            var { grandTotal } = getCartTotals();
+            document.getElementById("udhar-total-label").innerText = `उधारी: ₹${grandTotal.toFixed(2)}`;
+            document.getElementById("udhar-cust-name").value = document.getElementById("cust-name-input").value;
+            document.getElementById("udhar-cust-phone").value = "";
+            document.getElementById("udhar-modal").style.display = "flex";
+        }
+        function getCustomerCreditEntries(k) {
+            if (k.history && k.history.length > 0) return k.history;
+            return salesCache.filter(s => s.mode === "UDHAR" && String(s.customer || "").toLowerCase().trim() === String(k.name || "").toLowerCase().trim())
+                .map(s => ({ type: "UDHAR", date: s.date, time: s.time, items: s.cart || [], amount: s.total, balAfter: s.total }));
+        }
+        async function confirmSaveUdhar() {
+            var name = document.getElementById("udhar-cust-name").value.trim();
+            var phone = document.getElementById("udhar-cust-phone").value.trim();
+            if (!name) { alert("ग्राहक का नाम लिखें!"); return; }
+            var { totalQty, discount, grandTotal, totalProfit, adjustedItems } = getCartTotals();
+            for (let c of cart) {
+                var prod = productsCache.find(p => p.id === c.id);
+                if (prod) { prod.stockQty = Math.max(0, parseFloat((prod.stockQty - c.qty).toFixed(2))); await idbPut("products", prod); }
+            }
+            var now = new Date(), dateStr = getFormattedDate(now), timeStr = getFormattedTime(now);
+            var saleItem = { id: Date.now(), cart: adjustedItems, discount, customer: name, totalQty, total: grandTotal, profit: totalProfit, mode: "UDHAR", date: dateStr, monthKey: getCurrentMonthKey(now), time: timeStr };
+            await idbPut("sales", saleItem); salesCache.unshift(saleItem);
+
+            var existing = khataCache.find(x => String(x.name || "").toLowerCase() === name.toLowerCase());
+            var newBal = existing ? (existing.balance + grandTotal) : grandTotal;
+            var entry = { type: "UDHAR", date: dateStr, time: timeStr, items: adjustedItems.map(c => ({ name: c.name, qty: c.qty, sellPrice: c.sellPrice, total: c.total })), amount: grandTotal, balAfter: newBal };
+
+            if (existing) {
+                if (!existing.history) existing.history = getCustomerCreditEntries(existing);
+                existing.history.push(entry); existing.balance = newBal; existing.phone = phone || existing.phone; existing.lastDate = `${dateStr}, ${timeStr}`;
+                await idbPut("khata", existing);
+            } else {
+                var newK = { id: Date.now(), name, phone, balance: newBal, lastDate: `${dateStr}, ${timeStr}`, history: [entry], lastReminderAt: Date.now() };
+                await idbPut("khata", newK); khataCache.push(newK);
+            }
+            document.getElementById("udhar-modal").style.display = "none"; alert("✅ उधारी पासबुक में दर्ज हुई!");
+            clearCart(); document.getElementById("cust-name-input").value = ""; await syncFromIndexedDB();
+        }
+
+        function renderKhataList() {
+            var inp = document.getElementById("search-khata-input");
+            var query = (inp ? inp.value : "").toLowerCase().trim();
+            var container = document.getElementById("khata-list-container");
+            if (!container) return; container.innerHTML = "";
+
+            var filtered = khataCache.filter(k => {
+                if (!k) return false;
+                var n = String(k.name || "").toLowerCase();
+                var ph = String(k.phone || "").toLowerCase();
+                return !query || n.includes(query) || ph.includes(query);
+            });
+            if (filtered.length === 0) { container.innerHTML = '<p style="text-align:center; padding:15px; color:#64748b;">कोई खाता नहीं मिला।</p>'; return; }
+            filtered.forEach(k => {
+                var dueBadge = isTwoDaysDue(k) ? '<span style="background:#ef4444; color:#fff; font-size:9px; padding:2px 6px; border-radius:4px; margin-left:4px;">⏰ 2 दिन Due</span>' : '';
+                var div = document.createElement("div");
+                div.style.cssText = "background:var(--panel-inner); padding:12px; border-radius:12px; margin-bottom:10px; border:1px solid #1e293b;";
+                div.innerHTML = `<div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                        <div><b style="color:#fff;">👤 ${k.name || 'ग्राहक'}</b>${dueBadge}<br><small style="color:#94a3b8;">📞 ${k.phone || 'No Phone'} • 🕒 ${k.lastDate || ''}</small></div>
+                        <div style="font-size:16px; font-weight:900; color:#fbbf24;">₹${Number(k.balance || 0).toFixed(2)}</div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:6px;">
+                        <button onclick="openKhataDetailModal(${k.id})" style="background:#334155; color:#fff; border:none; padding:7px; border-radius:6px; cursor:pointer; font-size:12px;">🧾 पासबुक</button>
+                        <button onclick="openJamaModal(${k.id})" style="background:#10b981; color:#fff; border:none; padding:7px; border-radius:6px; cursor:pointer; font-size:12px;">💵 जमा</button>
+                        <button onclick="sendKhataReminder(${k.id})" style="background:#25d366; color:#fff; border:none; padding:7px; border-radius:6px; cursor:pointer; font-size:12px;">📲 WhatsApp</button>
+                    </div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function openKhataDetailModal(id) {
+            var cust = khataCache.find(k => k.id === id); if (!cust) return;
+            document.getElementById("kd-cust-name").innerText = "👤 " + cust.name;
+            document.getElementById("kd-cust-phone").innerText = "📞 " + (cust.phone || "नंबर नहीं");
+            document.getElementById("kd-cust-balance").innerText = "₹" + Number(cust.balance || 0).toFixed(2);
+            var entries = getCustomerCreditEntries(cust), box = document.getElementById("kd-items-list"); box.innerHTML = "";
+            if (entries.length === 0) box.innerHTML = `<p style="text-align:center; color:#94a3b8;">बकाया: ₹${Number(cust.balance || 0).toFixed(2)}</p>`;
+            entries.forEach(en => {
+                var d = document.createElement("div");
+                if (en.type === "PAID") {
+                    var modeLbl = en.mode === "UPI" ? "Online/UPI" : "Cash";
+                    d.style.cssText = "background:rgba(16,185,129,0.14); border:1px solid #10b981; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
+                    d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#34d399; font-weight:bold;"><span>🟢 - ₹${Number(en.amount).toFixed(2)} (${modeLbl} जमा)</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : 0).toFixed(0)}</span></div><small style="color:#6ee7b7;">📅 ${en.date} • ⏰ ${en.time || ''}</small>`;
+                } else {
+                    d.style.cssText = "background:rgba(239,68,68,0.12); border:1px solid #ef4444; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
+                    var itemsHtml = (en.items || []).map(it => `<div style="display:flex; justify-content:space-between; color:#f1f5f9; font-size:11.5px; margin-top:2px;"><span>• ${it.name} (${it.qty}×₹${it.sellPrice})</span><b>₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}</b></div>`).join("");
+                    d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#fca5a5; font-weight:bold;"><span>🔴 + ₹${Number(en.amount).toFixed(2)} (उधार लिया)</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : en.amount).toFixed(0)}</span></div><small style="color:#94a3b8;">📅 ${en.date} • ⏰ ${en.time || ''}</small>${itemsHtml}`;
+                }
+                box.appendChild(d);
+            });
+            document.getElementById("kd-wa-btn").onclick = () => { document.getElementById("khata-detail-modal").style.display = "none"; sendKhataReminder(cust.id); };
+            document.getElementById("khata-detail-modal").style.display = "block";
+        }
+
+        function openJamaModal(id) {
+            var cust = khataCache.find(k => k.id === id); if (!cust) return;
+            document.getElementById("jp-khata-id").value = cust.id;
+            document.getElementById("jp-cust-title").innerText = "💵 जमा लें: " + cust.name;
+            document.getElementById("jp-bal-label").innerText = "कुल बकाया: ₹" + Number(cust.balance || 0).toFixed(2);
+            document.getElementById("jp-amount-input").value = cust.balance;
+            document.getElementById("jama-payment-modal").style.display = "flex";
+        }
+
+        async function processKhataJama(payMode) {
+            var id = parseFloat(document.getElementById("jp-khata-id").value);
+            var cust = khataCache.find(k => k.id === id); if (!cust) return;
+            var amt = parseFloat(document.getElementById("jp-amount-input").value);
+            if (isNaN(amt) || amt <= 0) { alert("सही राशि डालें!"); return; }
+            if (amt > cust.balance) amt = cust.balance;
+
+            var now = new Date(), dateStr = getFormattedDate(now), timeStr = getFormattedTime(now);
+            var newBal = Math.max(0, parseFloat((cust.balance - amt).toFixed(2)));
+
+            if (!cust.history) cust.history = getCustomerCreditEntries(cust);
+            cust.history.push({ type: "PAID", mode: payMode, date: dateStr, time: timeStr, amount: amt, balAfter: newBal });
+            cust.balance = newBal; cust.lastDate = `${dateStr}, ${timeStr}`;
+
+            var jamaLog = {
+                id: Date.now(), cart: [{ name: `उधारी जमा (${cust.name})`, qty: 1, sellPrice: amt, buyPrice: amt, total: amt }],
+                customer: `${cust.name} (उधारी जमा)`, totalQty: 1, total: amt, profit: 0, mode: payMode,
+                isKhataRecovery: true, date: dateStr, monthKey: getCurrentMonthKey(now), time: timeStr
+            };
+            await idbPut("sales", jamaLog); salesCache.unshift(jamaLog);
+
+            if (cust.balance === 0) {
+                if (confirm("🎉 पूरा हिसाब चुकता हो गया! क्या खाता हटाएं?")) await idbDelete("khata", id);
+                else await idbPut("khata", cust);
+            } else await idbPut("khata", cust);
+
+            document.getElementById("jama-payment-modal").style.display = "none";
+            triggerBeep(); alert(`✅ ₹${amt.toFixed(2)} (${payMode}) जमा दर्ज हुआ!`);
+            await syncFromIndexedDB();
+        }
+
+        async function sendKhataReminder(id) {
+            var cust = khataCache.find(k => k.id === id); if (!cust) return;
+            var phone = cust.phone || "";
+            if (!phone || phone.replace(/[^0-9]/g, '').length < 10) {
+                phone = prompt(`${cust.name} का 10 अंकों का WhatsApp नंबर लिखें:`);
+                if (!phone || phone.replace(/[^0-9]/g, '').length < 10) return;
+                cust.phone = phone.trim();
+            }
+            cust.lastReminderAt = Date.now();
+            await idbPut("khata", cust); renderKhataList();
+
+            var clean = phone.replace(/[^0-9]/g, ''); if (clean.length === 10) clean = "91" + clean;
+            var entries = getCustomerCreditEntries(cust), details = "";
+            if (entries.length > 0) {
+                entries.forEach(en => {
+                    if (en.type === "PAID") {
+                        var mLbl = en.mode === "UPI" ? "Online" : "Cash";
+                        details += `🟢 *${en.date} (${en.time || ''}):* -₹${Number(en.amount).toFixed(2)} [${mLbl} जमा | बाकी ₹${Number(en.balAfter !== undefined ? en.balAfter : 0).toFixed(0)}]\n`;
+                    } else {
+                        details += `🔴 *${en.date} (${en.time || ''}):* +₹${Number(en.amount).toFixed(2)} [उधार | बाकी ₹${Number(en.balAfter !== undefined ? en.balAfter : en.amount).toFixed(0)}]\n`;
+                        (en.items || []).forEach(it => { details += `  • ${it.name} (${it.qty} × ₹${it.sellPrice}) = ₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}\n`; });
+                    }
+                });
+            } else details = `• बकाया: ₹${Number(cust.balance || 0).toFixed(2)}\n`;
+
+            var msg = `📦 *${STORE_NAME}*\n👑 ${PROPRIETOR}\n--------------------------------\nनमस्ते *${cust.name}* जी,\nआपका खाता पासबुक विवरण:\n\n${details}--------------------------------\n💰 *कुल बकाया:* *₹${Number(cust.balance || 0).toFixed(2)}*\n--------------------------------\n📲 *UPI ID (Copy करके Pay करें):*\n${UPI_ID}\n\nकृपया समय पर भुगतान करें। धन्यवाद! 🙏`;
+            window.location.href = `https://api.whatsapp.com/send?phone=${clean}&text=${encodeURIComponent(msg)}`;
+        }
+
+        function openNewCustomerKhata() {
+            var name = prompt("ग्राहक का नाम:"); if (!name) return;
+            var phone = prompt("मोबाइल नंबर:") || "";
+            var bal = parseFloat(prompt("पुरानी उधारी (₹):", "0")) || 0;
+            var now = new Date(), d = getFormattedDate(now), t = getFormattedTime(now);
+            var newK = { id: Date.now(), name: name.trim(), phone: phone.trim(), balance: bal, lastDate: `${d}, ${t}`, lastReminderAt: Date.now(), history: bal > 0 ? [{ type: "UDHAR", date: d, time: t, items: [{ name: "पुराना हिसाब", qty: 1, sellPrice: bal, total: bal }], amount: bal, balAfter: bal }] : [] };
+            idbPut("khata", newK).then(() => syncFromIndexedDB());
+        }
+
+        function onDateFilterChanged() { var p = document.getElementById("report-filter-date").value.split("-"); if (p.length === 3) { selectedFilterDate = `${p[2]}/${p[1]}/${p[0]}`; renderDailyReport(); } }
+        function resetDateFilterToday() { selectedFilterDate = getFormattedDate(); document.getElementById("report-filter-date").value = getISODateString(); renderDailyReport(); }
+        function calculateSaleProfit(sale) {
+            if (sale.isKhataRecovery) return 0;
+            if (sale.profit !== undefined) return sale.profit;
+            var p = 0; (sale.cart || []).forEach(c => { p += (c.sellPrice - (c.buyPrice || c.sellPrice * 0.8)) * c.qty; });
+            return p - (sale.discount || 0);
+        }
+
+        function renderDailyReport() {
+            var targetDate = selectedFilterDate || getFormattedDate(), curMonth = getCurrentMonthKey();
+            var monthTotal = 0, monthProfit = 0;
+            salesCache.forEach(s => {
+                if (s.monthKey === curMonth) {
+                    if (!s.isKhataRecovery) monthTotal += (s.total || 0);
+                    monthProfit += calculateSaleProfit(s);
+                }
+            });
+            document.getElementById("report-month-total").innerText = "₹" + monthTotal.toFixed(0);
+            document.getElementById("report-month-profit").innerText = "₹" + monthProfit.toFixed(0);
+
+            var daySales = salesCache.filter(s => s.date === targetDate), dayTotalSales = 0, dayTotalProfit = 0, cash = 0, upi = 0, udhar = 0;
+            var container = document.getElementById("day-logs-container"); if (!container) return; container.innerHTML = "";
+            daySales.forEach(s => {
+                var sp = calculateSaleProfit(s);
+                if (!s.isKhataRecovery) dayTotalSales += (s.total || 0);
+                dayTotalProfit += sp;
+
+                if (s.mode === "CASH") cash += s.total;
+                else if (s.mode === "UPI") upi += s.total;
+                else if (s.mode === "UDHAR") udhar += s.total;
+                if (s.isKhataRecovery) udhar -= s.total;
+
+                var div = document.createElement("div"); div.className = "sale-log-card"; div.onclick = () => openHistoricalSlip(s.id);
+                var badgeColor = s.isKhataRecovery ? '#059669' : (s.mode === 'CASH' ? '#10b981' : (s.mode === 'UPI' ? '#8b5cf6' : '#f59e0b'));
+                var badgeText = s.isKhataRecovery ? `जमा (${s.mode})` : s.mode;
+                div.innerHTML = `<div><b>👤 ${s.customer}</b> <span style="font-size:10px; background:${badgeColor}; color:#fff; padding:1px 5px; border-radius:4px;">${badgeText}</span><br><small style="color:#38bdf8;">⏰ ${s.time} • पर्ची व QR देखें</small></div>
+                    <div style="text-align:right;"><b style="color:#fff;">₹${Number(s.total || 0).toFixed(2)}</b><br><small style="color:#10b981;">${s.isKhataRecovery ? 'जमा प्राप्त' : '+₹' + sp.toFixed(1)}</small></div>`;
+                container.appendChild(div);
+            });
+            document.getElementById("day-grand-sales").innerText = "₹" + dayTotalSales.toFixed(2);
+            document.getElementById("day-net-profit").innerText = "₹" + dayTotalProfit.toFixed(2);
+            document.getElementById("day-cash-total").innerText = "₹" + cash.toFixed(0);
+            document.getElementById("day-upi-total").innerText = "₹" + upi.toFixed(0);
+            document.getElementById("day-udhar-total").innerText = "₹" + Math.max(0, udhar).toFixed(0);
+            if (daySales.length === 0) container.innerHTML = '<p style="text-align:center; padding:15px; color:#64748b;">आज कोई एंट्री नहीं है।</p>';
+        }
+
+        // 📅 ALWAYS VISIBLE MONTHLY REPORT (AUTO-UPDATES NEXT MONTH)
+        function checkMonthlyReportPopup() {
+            var now = new Date();
+            var prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            var prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+            var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+            var prevLabel = `${months[prev.getMonth()]} ${prev.getFullYear()}`;
+            var popup = document.getElementById("monthly-pdf-popup");
+            if (!popup) return;
+
+            var mSales = salesCache.filter(s => s.monthKey === prevKey && !s.isKhataRecovery);
+            var tAmt = 0, tProf = 0;
+            mSales.forEach(s => { tAmt += (s.total || 0); tProf += calculateSaleProfit(s); });
+
+            pendingReportMonthKey = prevKey;
+            pendingReportMonthLabel = prevLabel;
+            document.getElementById("mp-title").innerText = `📊 ${prevLabel} Selling List`;
+document.getElementById("mp-summary").innerText = `कुल बिल: ${mSales.length} | बिक्री: ₹${tAmt.toFixed(2)} | मुनाफा: ₹${tProf.toFixed(2)}`;
+            popup.style.display = "block";
+        }
+
+        async function downloadPrevMonthPDF() {
+            if (!pendingReportMonthKey) return;
+            var mSales = salesCache.filter(s => s.monthKey === pendingReportMonthKey && !s.isKhataRecovery).slice().reverse();
+            if (mSales.length === 0) { alert(`${pendingReportMonthLabel} का कोई बिक्री डाटा नहीं है!`); return; }
+
+            var tSale = 0, tProf = 0, lines = [];
+            mSales.forEach((s, i) => {
+                var pr = calculateSaleProfit(s); tSale += (s.total || 0); tProf += pr;
+                var items = (s.cart || []).map(c => `${c.name} (${c.qty})`).join(", ");
+                lines.push(`${i+1}. ${s.date} | ${s.customer || 'नकद'} | ${items} | ₹${(s.total||0).toFixed(2)} (लाभ ₹${pr.toFixed(1)})`);
+            });
+
+            if (typeof html2pdf !== "undefined") {
+                try {
+                    var rows = mSales.map((s, i) => {
+                        var pr = calculateSaleProfit(s), items = (s.cart || []).map(c => `${c.name} (${c.qty})`).join(", ");
+                        return `<tr><td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${i+1}</td><td style="border:1px solid #94a3b8; padding:5px;">${s.date}<br><small>${s.time||''}</small></td><td style="border:1px solid #94a3b8; padding:5px;">${s.customer||''}</td><td style="border:1px solid #94a3b8; padding:5px;">${items}</td><td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${s.mode||'CASH'}</td><td style="border:1px solid #94a3b8; padding:5px; text-align:right;">₹${(s.total||0).toFixed(2)}</td><td style="border:1px solid #94a3b8; padding:5px; text-align:right; color:#047857;">₹${pr.toFixed(2)}</td></tr>`;
+                    }).join("");
+                    var wrap = document.createElement("div");
+                    wrap.style.cssText = "padding:14px; background:#fff; color:#0f172a; font-family:Arial, sans-serif; width:780px;";
+                    wrap.innerHTML = `<div style="text-align:center; margin-bottom:10px;"><h2 style="margin:0; font-size:18px; color:#1e3a8a;">${STORE_NAME}</h2><p style="margin:2px 0; font-size:11px; color:#475569;">${PROPRIETOR} | Selling Report: <b>${pendingReportMonthLabel}</b></p></div>
+                        <table style="width:100%; border-collapse:collapse; font-size:10px;"><thead><tr style="background:#1e3a8a; color:#fff;"><th style="border:1px solid #94a3b8; padding:6px;">#</th><th style="border:1px solid #94a3b8; padding:6px;">Date</th><th style="border:1px solid #94a3b8; padding:6px;">Customer</th><th style="border:1px solid #94a3b8; padding:6px;">Items</th><th style="border:1px solid #94a3b8; padding:6px;">Mode</th><th style="border:1px solid #94a3b8; padding:6px;">Total</th><th style="border:1px solid #94a3b8; padding:6px;">Profit</th></tr></thead>
+                        <tbody>${rows}</tbody><tfoot><tr style="background:#f1f5f9; font-weight:bold;"><td colspan="5" style="border:1px solid #94a3b8; padding:7px; text-align:right;">GRAND TOTAL:</td><td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#1e3a8a;">₹${tSale.toFixed(2)}</td><td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#047857;">₹${tProf.toFixed(2)}</td></tr></tfoot></table>`;
+
+                    var pdfBlob = await html2pdf().set({ margin: 6, filename: `Sona_Store_${pendingReportMonthKey}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(wrap).outputPdf('blob');
+                    var pdfFile = new File([pdfBlob], `Sona_Store_${pendingReportMonthKey}.pdf`, { type: "application/pdf" });
+
+                    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                        await navigator.share({ title: `${pendingReportMonthLabel} Selling List`, files: [pdfFile] });
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            var summaryMsg = `📊 *${STORE_NAME}*\n*${pendingReportMonthLabel} Selling Report*\n--------------------------------\n${lines.join("\n")}\n--------------------------------\n💰 *Total Sale:* ₹${tSale.toFixed(2)}\n✨ *Total Profit:* ₹${tProf.toFixed(2)}`;
+            if (confirm("📱 APK me direct PDF download nahi ho raha. Kya aap is report ko WhatsApp par bhejna chahte hain?")) {
+                window.location.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(summaryMsg)}`;
+            }
+        }
+
+        function copyFullBackupText() { navigator.clipboard.writeText(JSON.stringify({ products: productsCache, sales: salesCache, khata: khataCache })).then(() => alert("✅ बैकअप कॉपी हो गया!")); }
+        function sendBackupWhatsApp() { window.location.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(JSON.stringify({ products: productsCache, sales: salesCache, khata: khataCache }))}`; }
+        async function restoreFromFullText() {
+            try {
+                var data = JSON.parse(document.getElementById("restore-code-box").value);
+                if (data.products) { await idbClearStore("products"); for (let p of data.products) await idbPut("products", p); }
+                if (data.sales) { await idbClearStore("sales"); for (let s of data.sales) await idbPut("sales", s); }
+                if (data.khata) { await idbClearStore("khata"); for (let k of data.khata) await idbPut("khata", k); }
+                alert("🎉 डाटा रीस्टोर हो गया!"); location.reload();
+            } catch (e) { alert("❌ गलत कोड!"); }
+        }
+
+        function switchNavTab(tab) {
+            document.querySelectorAll(".tab-view").forEach(el => el.style.display = "none");
+            document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
+            document.getElementById("view-" + tab).style.display = "block";
+            document.getElementById("bnav-" + tab).classList.add("active");
+            if (tab === "billing") renderCart();
+            if (tab === "stock") { renderStockList(); checkMonthlyReportPopup(); }
+            if (tab === "khata") renderKhataList();
+            if (tab === "report") { if (!selectedFilterDate) selectedFilterDate = getFormattedDate(); document.getElementById("report-filter-date").value = getISODateString(); renderDailyReport(); }
+        }
+        function getFormattedDate(d = new Date()) { return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; }
+        function getISODateString(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+        function getCurrentMonthKey(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+        function getFormattedTime(d = new Date()) { return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }); }
+        function triggerBeep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(); var o = c.createOscillator(); var g = c.createGain(); o.frequency.setValueAtTime(2200, c.currentTime); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.1); } catch(e){} }
+
+        window.onload = async function() { await initIndexedDB(); await syncFromIndexedDB(); };
+    </script>
+</body>
+</html>
