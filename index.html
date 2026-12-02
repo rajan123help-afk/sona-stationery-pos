@@ -109,13 +109,13 @@
             </div>
         </div>
 
-        <!-- TAB 2: STOCK + 1 TARIK MONTHLY PDF POPUP -->
+        <!-- TAB 2: STOCK + MONTHLY PDF POPUP -->
         <div id="view-stock" class="tab-view" style="display: none;">
             <div id="monthly-pdf-popup" style="display:none; background:linear-gradient(135deg, #1e3a8a 0%, #065f46 100%); border:2px solid #fbbf24; border-radius:16px; padding:16px; margin-bottom:14px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.6);">
                 <div style="font-size:11px; color:#fde68a; font-weight:800; letter-spacing:1px;">🎉 नया महीना — पिछली बिक्री रिपोर्ट तैयार</div>
                 <h3 id="mp-title" style="color:#fff; font-size:17px; margin:6px 0;">Monthly Selling List</h3>
                 <p id="mp-summary" style="font-size:12.5px; color:#e2e8f0; margin-bottom:12px;"></p>
-                <button onclick="downloadPrevMonthPDF()" style="width:100%; background:#fbbf24; color:#090e17; border:none; padding:13px; border-radius:12px; font-size:14px; font-weight:900; cursor:pointer;">📥 Excel-Style PDF Download / Share</button>
+                <button onclick="downloadPrevMonthPDF()" style="width:100%; background:#fbbf24; color:#090e17; border:none; padding:13px; border-radius:12px; font-size:14px; font-weight:900; cursor:pointer;">📥 Excel-Style PDF Download</button>
             </div>
             <div class="ui-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -307,7 +307,7 @@
         </div>
         <div style="max-width: 350px; margin: 0 auto 10px auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <button onclick="openWhatsAppModal()" style="background: #25d366; color: #fff; border: none; padding: 13px; border-radius: 12px; font-weight: 800; cursor: pointer;">📲 WhatsApp</button>
-            <button onclick="saveBillAsPhoto()" style="background: #10b981; color: #fff; border: none; padding: 13px; border-radius: 12px; font-weight: 800; cursor: pointer;">📸 फोटो सेव</button>
+            <button onclick="saveBillAsPhoto()" style="background: #10b981; color: #fff; border: none; padding: 13px; border-radius: 12px; font-weight: 800; cursor: pointer;">📄 PDF सेव</button>
         </div>
         <div style="max-width: 350px; margin: 0 auto 30px auto;">
             <button onclick="document.getElementById('screen-slip-modal').style.display='none'" style="width: 100%; background: #334155; color: #fff; border: none; padding: 12px; border-radius: 12px; font-weight: bold; cursor: pointer;">❌ बंद करें</button>
@@ -543,8 +543,8 @@
             totalQtyEl.innerText = parseFloat(totalQty.toFixed(2));
             grandTotalEl.innerText = "₹" + grandTotal.toFixed(2);
         }
-    </script>
-        <script>
+        </script>
+            <script>
         function makeFallbackQRDataURL(text, size = 220) {
             var canvas = document.createElement("canvas");
             canvas.width = size; canvas.height = size;
@@ -635,25 +635,60 @@
             triggerBeep(); populateAndShowSlipModal(s.cart || [], s.total || 0, s.customer || "ग्राहक", `${s.date}, ${s.time}`, s.mode || "CASH", s.discount || 0);
         }
 
+        // 📄 BILL DIRECT PDF DOWNLOAD + APK PRINT/SAVE AS PDF FALLBACK
         async function saveBillAsPhoto() {
             var paper = document.getElementById("store-slip-paper");
             if (!paper) return;
-            if (typeof html2canvas !== "undefined") {
-                try {
-                    var canvas = await html2canvas(paper, { useCORS: true, scale: 2, backgroundColor: "#ffffff" });
-                    var blob = await new Promise(res => canvas.toBlob(res, "image/png"));
-                    if (blob) {
-                        var fileName = `Sona_Bill_${Date.now()}.png`;
-                        var imgFile = new File([blob], fileName, { type: "image/png" });
-                        if (navigator.canShare && navigator.canShare({ files: [imgFile] })) {
-                            await navigator.share({ title: "Sona Stationery Bill", files: [imgFile] });
-                            return;
-                        }
-                    }
-                } catch (err) {}
+            if (typeof html2pdf === "undefined") {
+                alert("इंटरनेट ऑन रखें, PDF इंजन लोड हो रहा है!");
+                return;
             }
-            alert("📱 APK me direct file download block hai. WhatsApp ya Screenshot se bill bhej/save karein.");
-            openWhatsAppModal();
+
+            try {
+                var clone = paper.cloneNode(true);
+                clone.style.maxWidth = "100%";
+                clone.style.margin = "0";
+                clone.style.boxShadow = "none";
+
+                var fileName = `Sona_Bill_${Date.now()}.pdf`;
+                var opt = {
+                    margin: 6,
+                    filename: fileName,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                };
+
+                var worker = html2pdf().set(opt).from(clone);
+                var pdfBlob = await worker.outputPdf('blob');
+                var pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
+
+                await worker.save();
+
+                if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                    try { await navigator.share({ title: "Sona Stationery Bill PDF", files: [pdfFile] }); return; } catch (e) {}
+                }
+
+                var pdfDataUri = await worker.output('datauristring');
+                var pdfWin = window.open("", "_blank");
+                if (pdfWin) {
+                    pdfWin.document.write(`
+                        <html>
+                        <head><title>Bill PDF</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+                        <body style="margin:0; background:#090e17; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; height:100vh;">
+                            <div style="padding:10px; background:#111a28; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                <span style="font-size:12px; font-weight:bold; color:#38bdf8;">🧾 Bill PDF Ready</span>
+                                <button onclick="window.print()" style="background:#10b981; color:#fff; border:none; padding:8px 12px; border-radius:8px; font-weight:bold;">🖨️ Save as PDF / Print</button>
+                            </div>
+                            <iframe src="${pdfDataUri}" style="flex:1; width:100%; border:none; background:#fff;"></iframe>
+                        </body>
+                        </html>
+                    `);
+                    pdfWin.document.close();
+                }
+            } catch (err) {
+                alert("❌ Bill PDF बनाने में दिक्कत आई। कृपया दोबारा प्रयास करें।");
+            }
         }
 
         function openWhatsAppModal() {
@@ -768,8 +803,8 @@
                 container.appendChild(div);
             });
         }
-    </script>
-            <script>
+            </script>
+                <script>
         function isTwoDaysDue(cust) {
             if (!cust || (cust.balance || 0) <= 0) return false;
             if (!cust.lastReminderAt) return true;
@@ -1014,47 +1049,110 @@
             pendingReportMonthKey = prevKey;
             pendingReportMonthLabel = prevLabel;
             document.getElementById("mp-title").innerText = `📊 ${prevLabel} Selling List`;
-document.getElementById("mp-summary").innerText = `कुल बिल: ${mSales.length} | बिक्री: ₹${tAmt.toFixed(2)} | मुनाफा: ₹${tProf.toFixed(2)}`;
+            document.getElementById("mp-summary").innerText = `कुल बिल: ${mSales.length} | बिक्री: ₹${tAmt.toFixed(2)} | मुनाफा: ₹${tProf.toFixed(2)}`;
             popup.style.display = "block";
         }
 
+        // 📄 MONTHLY REPORT DIRECT PDF DOWNLOAD + APK PRINT/SAVE AS PDF FALLBACK
         async function downloadPrevMonthPDF() {
             if (!pendingReportMonthKey) return;
-            var mSales = salesCache.filter(s => s.monthKey === pendingReportMonthKey && !s.isKhataRecovery).slice().reverse();
-            if (mSales.length === 0) { alert(`${pendingReportMonthLabel} का कोई बिक्री डाटा नहीं है!`); return; }
-
-            var tSale = 0, tProf = 0, lines = [];
-            mSales.forEach((s, i) => {
-                var pr = calculateSaleProfit(s); tSale += (s.total || 0); tProf += pr;
-                var items = (s.cart || []).map(c => `${c.name} (${c.qty})`).join(", ");
-                lines.push(`${i+1}. ${s.date} | ${s.customer || 'नकद'} | ${items} | ₹${(s.total||0).toFixed(2)} (लाभ ₹${pr.toFixed(1)})`);
-            });
-
-            if (typeof html2pdf !== "undefined") {
-                try {
-                    var rows = mSales.map((s, i) => {
-                        var pr = calculateSaleProfit(s), items = (s.cart || []).map(c => `${c.name} (${c.qty})`).join(", ");
-                        return `<tr><td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${i+1}</td><td style="border:1px solid #94a3b8; padding:5px;">${s.date}<br><small>${s.time||''}</small></td><td style="border:1px solid #94a3b8; padding:5px;">${s.customer||''}</td><td style="border:1px solid #94a3b8; padding:5px;">${items}</td><td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${s.mode||'CASH'}</td><td style="border:1px solid #94a3b8; padding:5px; text-align:right;">₹${(s.total||0).toFixed(2)}</td><td style="border:1px solid #94a3b8; padding:5px; text-align:right; color:#047857;">₹${pr.toFixed(2)}</td></tr>`;
-                    }).join("");
-                    var wrap = document.createElement("div");
-                    wrap.style.cssText = "padding:14px; background:#fff; color:#0f172a; font-family:Arial, sans-serif; width:780px;";
-                    wrap.innerHTML = `<div style="text-align:center; margin-bottom:10px;"><h2 style="margin:0; font-size:18px; color:#1e3a8a;">${STORE_NAME}</h2><p style="margin:2px 0; font-size:11px; color:#475569;">${PROPRIETOR} | Selling Report: <b>${pendingReportMonthLabel}</b></p></div>
-                        <table style="width:100%; border-collapse:collapse; font-size:10px;"><thead><tr style="background:#1e3a8a; color:#fff;"><th style="border:1px solid #94a3b8; padding:6px;">#</th><th style="border:1px solid #94a3b8; padding:6px;">Date</th><th style="border:1px solid #94a3b8; padding:6px;">Customer</th><th style="border:1px solid #94a3b8; padding:6px;">Items</th><th style="border:1px solid #94a3b8; padding:6px;">Mode</th><th style="border:1px solid #94a3b8; padding:6px;">Total</th><th style="border:1px solid #94a3b8; padding:6px;">Profit</th></tr></thead>
-                        <tbody>${rows}</tbody><tfoot><tr style="background:#f1f5f9; font-weight:bold;"><td colspan="5" style="border:1px solid #94a3b8; padding:7px; text-align:right;">GRAND TOTAL:</td><td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#1e3a8a;">₹${tSale.toFixed(2)}</td><td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#047857;">₹${tProf.toFixed(2)}</td></tr></tfoot></table>`;
-
-                    var pdfBlob = await html2pdf().set({ margin: 6, filename: `Sona_Store_${pendingReportMonthKey}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(wrap).outputPdf('blob');
-                    var pdfFile = new File([pdfBlob], `Sona_Store_${pendingReportMonthKey}.pdf`, { type: "application/pdf" });
-
-                    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-                        await navigator.share({ title: `${pendingReportMonthLabel} Selling List`, files: [pdfFile] });
-                        return;
-                    }
-                } catch (e) {}
+            if (typeof html2pdf === "undefined") {
+                alert("इंटरनेट ऑन रखें, PDF इंजन लोड हो रहा है!");
+                return;
             }
 
-            var summaryMsg = `📊 *${STORE_NAME}*\n*${pendingReportMonthLabel} Selling Report*\n--------------------------------\n${lines.join("\n")}\n--------------------------------\n💰 *Total Sale:* ₹${tSale.toFixed(2)}\n✨ *Total Profit:* ₹${tProf.toFixed(2)}`;
-            if (confirm("📱 APK me direct PDF download nahi ho raha. Kya aap is report ko WhatsApp par bhejna chahte hain?")) {
-                window.location.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(summaryMsg)}`;
+            var mSales = salesCache.filter(s => s.monthKey === pendingReportMonthKey && !s.isKhataRecovery).slice().reverse();
+            if (mSales.length === 0) {
+                alert(`${pendingReportMonthLabel} का कोई बिक्री डाटा नहीं है!`);
+                return;
+            }
+
+            var tSale = 0, tProf = 0;
+            var rows = mSales.map((s, i) => {
+                var pr = calculateSaleProfit(s);
+                tSale += (s.total || 0);
+                tProf += pr;
+                var items = (s.cart || []).map(c => `${c.name} (${c.qty})`).join(", ");
+                return `<tr>
+                    <td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${i+1}</td>
+                    <td style="border:1px solid #94a3b8; padding:5px;">${s.date}<br><small>${s.time||''}</small></td>
+                    <td style="border:1px solid #94a3b8; padding:5px;">${s.customer||''}</td>
+                    <td style="border:1px solid #94a3b8; padding:5px;">${items}</td>
+                    <td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${s.mode||'CASH'}</td>
+                    <td style="border:1px solid #94a3b8; padding:5px; text-align:right;">₹${(s.total||0).toFixed(2)}</td>
+                    <td style="border:1px solid #94a3b8; padding:5px; text-align:right; color:#047857;">₹${pr.toFixed(2)}</td>
+                </tr>`;
+            }).join("");
+
+            var wrap = document.createElement("div");
+            wrap.style.cssText = "padding:14px; background:#fff; color:#0f172a; font-family:Arial, sans-serif; width:780px;";
+            wrap.innerHTML = `
+                <div style="text-align:center; margin-bottom:10px;">
+                    <h2 style="margin:0; font-size:18px; color:#1e3a8a;">${STORE_NAME}</h2>
+                    <p style="margin:2px 0; font-size:11px; color:#475569;">${PROPRIETOR} | Selling Report: <b>${pendingReportMonthLabel}</b></p>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:10px;">
+                    <thead>
+                        <tr style="background:#1e3a8a; color:#fff;">
+                            <th style="border:1px solid #94a3b8; padding:6px;">#</th>
+                            <th style="border:1px solid #94a3b8; padding:6px;">Date</th>
+                            <th style="border:1px solid #94a3b8; padding:6px;">Customer</th>
+                            <th style="border:1px solid #94a3b8; padding:6px;">Items</th>
+                            <th style="border:1px solid #94a3b8; padding:6px;">Mode</th>
+                            <th style="border:1px solid #94a3b8; padding:6px;">Total</th>
+                            <th style="border:1px solid #94a3b8; padding:6px;">Profit</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                    <tfoot>
+                        <tr style="background:#f1f5f9; font-weight:bold;">
+                            <td colspan="5" style="border:1px solid #94a3b8; padding:7px; text-align:right;">GRAND TOTAL:</td>
+                            <td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#1e3a8a;">₹${tSale.toFixed(2)}</td>
+                            <td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#047857;">₹${tProf.toFixed(2)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            `;
+
+            try {
+                var fileName = `Sona_Store_${pendingReportMonthKey}.pdf`;
+                var opt = {
+                    margin: 6,
+                    filename: fileName,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                };
+
+                var worker = html2pdf().set(opt).from(wrap);
+                var pdfBlob = await worker.outputPdf('blob');
+                var pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
+
+                await worker.save();
+
+                if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                    try { await navigator.share({ title: `${pendingReportMonthLabel} Selling List PDF`, files: [pdfFile] }); return; } catch (e) {}
+                }
+
+                var pdfDataUri = await worker.output('datauristring');
+                var pdfWin = window.open("", "_blank");
+                if (pdfWin) {
+                    pdfWin.document.write(`
+                        <html>
+                        <head><title>${pendingReportMonthLabel} PDF</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+                        <body style="margin:0; background:#090e17; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; height:100vh;">
+                            <div style="padding:10px; background:#111a28; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                <span style="font-size:12px; font-weight:bold; color:#38bdf8;">📄 ${pendingReportMonthLabel} PDF</span>
+                                <button onclick="window.print()" style="background:#10b981; color:#fff; border:none; padding:8px 12px; border-radius:8px; font-weight:bold;">🖨️ Save as PDF / Print</button>
+                            </div>
+                            <iframe src="${pdfDataUri}" style="flex:1; width:100%; border:none; background:#fff;"></iframe>
+                        </body>
+                        </html>
+                    `);
+                    pdfWin.document.close();
+                }
+            } catch (e) {
+                alert("❌ PDF तैयार करने में दिक्कत आई। कृपया दोबारा प्रयास करें।");
             }
         }
 
