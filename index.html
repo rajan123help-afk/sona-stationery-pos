@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Sona Stationery Store - Smart POS</title>
-        <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="logo.png">
     <link rel="apple-touch-icon" href="logo.png">
     <meta name="theme-color" content="#090e17">
+    <meta name="mobile-web-app-capable" content="yes">
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -84,15 +85,21 @@
                 </div>
                 <div class="cart-wrapper">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #334155; padding-bottom: 8px; margin-bottom: 8px;">
-                        <b style="color:#38bdf8; font-size:13px;">🛍️ ग्राहक का बिल (Cart)</b>
+                        <b style="color:#38bdf8; font-size:13px;">🛍️ ग्राहक का बिल (⚖️ = ₹ / ग्राम)</b>
                         <button onclick="clearCart()" style="background:transparent; border:none; color:#ef4444; font-size:11px; font-weight:bold; cursor:pointer;">खाली करें 🗑️</button>
                     </div>
                     <div id="cart-items-container"><p style="text-align:center; color:#64748b; padding:12px 0; font-size:12px;">बारकोड स्कैन करें या नाम लिखकर जोड़ें...</p></div>
 
-                    <!-- 🏷️ EQUAL DISCOUNT INPUT -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:8px; border-top:1px dashed #334155; gap:8px;">
-                        <span style="font-size:12px; color:#fbbf24; font-weight:800;">🏷️ छूट / Discount (₹):</span>
-                        <input type="number" id="cart-discount-input" min="0" step="any" placeholder="0" oninput="renderCart()" style="width:95px; padding:6px 8px; border-radius:8px; border:1px solid #fbbf24; background:#090e17; color:#fbbf24; font-weight:800; text-align:right; font-size:13px;">
+                    <!-- 🏷️ PROFESSIONAL DISCOUNT (% OR ₹) -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:8px; border-top:1px dashed #334155; gap:6px;">
+                        <span style="font-size:12px; color:#fbbf24; font-weight:800;">🏷️ छूट (Discount):</span>
+                        <div style="display:flex; align-items:center; gap:4px;">
+                            <select id="cart-discount-type" onchange="renderCart()" style="padding:6px 6px; border-radius:8px; border:1px solid #fbbf24; background:#1e293b; color:#fbbf24; font-weight:900; font-size:12px; outline:none;">
+                                <option value="PERCENT" selected>% (प्रतिशत)</option>
+                                <option value="FLAT">₹ (रुपये)</option>
+                            </select>
+                            <input type="number" id="cart-discount-input" min="0" step="any" placeholder="0" oninput="renderCart()" style="width:80px; padding:6px 8px; border-radius:8px; border:1px solid #fbbf24; background:#090e17; color:#fbbf24; font-weight:800; text-align:right; font-size:13px;">
+                        </div>
                     </div>
                     <div id="cart-subtotal-info" style="font-size:11px; color:#94a3b8; text-align:right; margin-top:4px; display:none;"></div>
 
@@ -103,7 +110,7 @@
                 </div>
                 <input type="text" id="cust-name-input" class="input-box" placeholder="ग्राहक का नाम (उदा. सोहन कुमार)">
                 <div class="action-grid">
-                    <button type="button" class="btn-action btn-cash" onclick="checkoutSale('CASH')">💵 नकद मिला</button>
+                    <button type="button" class="btn-action btn-cash" onclick="openCashSettleModal()">💵 नकद मिला</button>
                     <button type="button" class="btn-action btn-upi" onclick="showCounterUPI()">📲 UPI QR Code</button>
                 </div>
                 <div class="action-grid">
@@ -215,6 +222,65 @@
         </div>
     </div>
 
+    <!-- 💵 CASH SETTLE / RETURN CHANGE CALCULATOR MODAL -->
+    <div id="cash-settle-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1880; flex-direction: column; align-items: center; justify-content: center; padding: 18px;">
+        <div style="background: var(--panel); border: 2px solid #10b981; border-radius: 20px; padding: 18px; width: 100%; max-width: 350px; box-shadow: 0 12px 30px rgba(0,0,0,0.7);">
+            <h4 style="color:#10b981; font-size:16px; margin-bottom:10px; text-align:center;">💵 नकद हिसाब (Cash Settle)</h4>
+
+            <div style="background:#090e17; border:1px solid #1e293b; border-radius:12px; padding:10px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:12.5px; color:#94a3b8; font-weight:700;">कुल बिल रकम:</span>
+                <b id="cs-bill-total" style="font-size:20px; color:#fff;">₹0.00</b>
+            </div>
+
+            <label style="font-size:12px; color:#38bdf8; font-weight:800; display:block; margin-bottom:5px;">ग्राहक ने कितने रुपये दिए? (₹)</label>
+            <input type="number" id="cs-given-input" class="input-box" placeholder="जैसे 500" step="any" oninput="calculateCashReturn()" style="font-size:18px; font-weight:900; text-align:center; border-color:#38bdf8; margin-bottom:8px;">
+
+            <!-- Quick Note Buttons -->
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:12px;">
+                <button type="button" onclick="setCashGivenNote('EXACT')" style="background:#1e293b; color:#10b981; border:1px solid #10b981; padding:7px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">बराबर (Exact)</button>
+                <button type="button" onclick="setCashGivenNote(50)" style="background:#1e293b; color:#fff; border:1px solid #334155; padding:7px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">₹50</button>
+                <button type="button" onclick="setCashGivenNote(100)" style="background:#1e293b; color:#fff; border:1px solid #334155; padding:7px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">₹100</button>
+                <button type="button" onclick="setCashGivenNote(200)" style="background:#1e293b; color:#fff; border:1px solid #334155; padding:7px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">₹200</button>
+                <button type="button" onclick="setCashGivenNote(500)" style="background:#1e293b; color:#fbbf24; border:1px solid #fbbf24; padding:7px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">₹500</button>
+                <button type="button" onclick="setCashGivenNote(2000)" style="background:#1e293b; color:#fff; border:1px solid #334155; padding:7px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">₹2000</button>
+            </div>
+
+            <!-- Return Change Display -->
+            <div id="cs-return-box" style="background:rgba(251,191,36,0.12); border:1px solid #fbbf24; border-radius:12px; padding:12px; text-align:center; margin-bottom:14px;">
+                <span id="cs-return-label" style="font-size:11.5px; color:#fde68a; font-weight:800; display:block;">ग्राहक को वापस करें (Change):</span>
+                <b id="cs-return-amount" style="font-size:24px; color:#fbbf24;">₹0.00</b>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:8px;">
+                <button type="button" onclick="confirmCashSettle()" style="background:#10b981; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:900; font-size:13.5px; cursor:pointer;">✅ बिल सेव करें</button>
+                <button type="button" onclick="document.getElementById('cash-settle-modal').style.display='none'" style="background:#334155; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:700; cursor:pointer;">रद्द करें</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⚖️ RUPEE / GRAM CALCULATOR MODAL -->
+    <div id="loose-calc-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1850; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--panel); border: 2px solid #fbbf24; border-radius: 18px; padding: 18px; width: 100%; max-width: 340px;">
+            <h4 style="color:#fbbf24; margin-bottom:4px;" id="lc-item-name">⚖️ खुला हिसाब</h4>
+            <p style="font-size:11.5px; color:#94a3b8; margin-bottom:12px;" id="lc-rate-info">दर: ₹0 / Kg</p>
+            <input type="hidden" id="lc-cart-index">
+
+            <label style="font-size:12px; color:#10b981; font-weight:800; display:block; margin-bottom:4px;">💰 कितने रुपये का देना है? (₹)</label>
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+                <input type="number" id="lc-rupee-input" class="input-box" placeholder="जैसे 10 या 20" step="any" style="margin-bottom:0;" oninput="applyLooseByRupee(false)">
+                <button onclick="applyLooseByRupee(true)" style="background:#10b981; color:#fff; border:none; padding:0 14px; border-radius:10px; font-weight:800; cursor:pointer;">OK</button>
+            </div>
+
+            <label style="font-size:12px; color:#38bdf8; font-weight:800; display:block; margin-bottom:4px;">⚖️ या कितने ग्राम देना है? (g)</label>
+            <div style="display:flex; gap:6px; margin-bottom:12px;">
+                <input type="number" id="lc-gram-input" class="input-box" placeholder="जैसे 250 या 10" step="any" style="margin-bottom:0;" oninput="applyLooseByGram(false)">
+                <button onclick="applyLooseByGram(true)" style="background:#0284c7; color:#fff; border:none; padding:0 12px; border-radius:10px; font-weight:800; cursor:pointer;">OK</button>
+            </div>
+
+            <button onclick="document.getElementById('loose-calc-modal').style.display='none'" style="width:100%; background:#334155; color:#fff; border:none; padding:10px; border-radius:10px; font-weight:700; cursor:pointer;">बंद करें</button>
+        </div>
+    </div>
+
     <!-- 📊 ITEM DETAILS MODAL -->
     <div id="item-detail-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1850; overflow-y: auto; padding: 16px;">
         <div style="background: var(--panel); border: 2px solid #38bdf8; border-radius: 18px; padding: 18px; max-width: 360px; margin: 20px auto;">
@@ -240,7 +306,7 @@
         </div>
     </div>
 
-    <!-- 💵 UDHAAR JAMA MODAL (CASH OR ONLINE) -->
+    <!-- 💵 UDHAAR JAMA MODAL -->
     <div id="jama-payment-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,11,20,0.96); z-index: 1850; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
         <div style="background: var(--panel); border: 2px solid #10b981; border-radius: 18px; padding: 20px; width: 100%; max-width: 340px;">
             <h4 style="color:#10b981; margin-bottom:6px;" id="jp-cust-title">💵 उधारी जमा लें</h4>
@@ -274,15 +340,15 @@
             <h4 style="color: #38bdf8; margin-bottom: 12px;" id="prod-modal-title">➕ नया सामान जोड़ें</h4>
             <input type="hidden" id="prod-edit-id">
             <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <input type="text" id="prod-barcode" class="input-box" placeholder="बारकोड..." style="margin-bottom:0;">
+                <input type="text" id="prod-barcode" class="input-box" placeholder="बारकोड या शॉर्ट नाम (जैसे CHINI)" style="margin-bottom:0;">
                 <button onclick="openScanner('stock')" style="background:#0284c7; color:#fff; border:none; padding:0 12px; border-radius:10px; cursor:pointer;">📷</button>
             </div>
-            <input type="text" id="prod-name" class="input-box" placeholder="सामान का नाम">
+            <input type="text" id="prod-name" class="input-box" placeholder="सामान का नाम (खुला हो तो 1 Kg का नाम)">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                 <input type="number" id="prod-buy" class="input-box" placeholder="खरीद मूल्य ₹" step="any">
-                <input type="number" id="prod-sell" class="input-box" placeholder="बिक्री मूल्य ₹" step="any">
+                <input type="number" id="prod-sell" class="input-box" placeholder="बिक्री मूल्य ₹ (1 Kg)" step="any">
             </div>
-            <input type="number" id="prod-qty" class="input-box" placeholder="स्टॉक मात्रा (बचा हुआ)" step="any">
+            <input type="number" id="prod-qty" class="input-box" placeholder="स्टॉक मात्रा (पीस या Kg)" step="any">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                 <button onclick="saveProductItem()" style="background: #10b981; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer;">💾 सेव</button>
                 <button onclick="document.getElementById('product-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">रद्द</button>
@@ -343,7 +409,7 @@
             <div style="font-size: 24px; font-weight: 900; color: #10b981; margin-bottom: 16px;" id="counter-qr-amount">₹0.00</div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                 <button onclick="confirmUPIPaid()" style="background: var(--success); color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 800; cursor: pointer;">✅ Paid</button>
-                <button onclick="document.getElementById('counter-upi-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">बंद</button>
+                 <button onclick="document.getElementById('counter-upi-modal').style.display='none'" style="background: #334155; color: #fff; border: none; padding: 12px; border-radius: 10px; font-weight: 700; cursor: pointer;">बंद</button>
             </div>
         </div>
     </div>
@@ -367,7 +433,7 @@
         var TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
         var productsCache = [], salesCache = [], khataCache = [], cart = [];
-        var currentSlipContext = { items: [], total: 0, discount: 0, customer: "सम्मानित ग्राहक", dateTime: "", mode: "" };
+        var currentSlipContext = { items: [], total: 0, discount: 0, discountText: "", customer: "सम्मानित ग्राहक", dateTime: "", mode: "" };
         var activeScannerMode = "billing", html5QrScanner = null, isScannerBusy = false, selectedFilterDate = "", stockFilterMode = "ALL";
         var pendingReportMonthKey = "", pendingReportMonthLabel = "";
         var DB_NAME = "SonaStationeryDB_v4", DB_VERSION = 1, dbInstance = null;
@@ -477,19 +543,50 @@
 
         function addItemToCart(item, addQty = 1) {
             var existing = cart.find(c => c.id === item.id);
-            if (existing) { existing.qty = parseFloat((existing.qty + addQty).toFixed(2)); existing.rawTotal = existing.qty * existing.sellPrice; }
+            if (existing) { existing.qty = parseFloat((existing.qty + addQty).toFixed(4)); existing.rawTotal = existing.qty * existing.sellPrice; }
             else cart.push({ id: item.id, barcode: cleanBarcodeString(item.barcode), name: item.name, buyPrice: item.buyPrice || 0, sellPrice: item.sellPrice, qty: addQty, rawTotal: item.sellPrice * addQty });
             renderCart();
         }
         function stepCartQty(idx, dir) {
             var item = cart[idx]; if (!item) return;
-            if (dir === "PLUS") item.qty = item.qty === 0.5 ? 1 : parseFloat((item.qty + 1).toFixed(2));
-            else if (dir === "MINUS") { if (item.qty > 1) item.qty = parseFloat((item.qty - 1).toFixed(2)); else if (item.qty === 1) item.qty = 0.5; else { cart.splice(idx, 1); renderCart(); return; } }
-            else if (dir === "HALF") item.qty = parseFloat((item.qty + 0.5).toFixed(2));
+            if (dir === "PLUS") item.qty = item.qty === 0.5 ? 1 : parseFloat((item.qty + 1).toFixed(4));
+            else if (dir === "MINUS") { if (item.qty > 1) item.qty = parseFloat((item.qty - 1).toFixed(4)); else if (item.qty === 1) item.qty = 0.5; else { cart.splice(idx, 1); renderCart(); return; } }
+            else if (dir === "HALF") item.qty = parseFloat((item.qty + 0.5).toFixed(4));
             item.rawTotal = item.qty * item.sellPrice; renderCart();
         }
         function removeCartItemByIndex(idx) { cart.splice(idx, 1); renderCart(); }
         function clearCart() { cart = []; var dInp = document.getElementById("cart-discount-input"); if (dInp) dInp.value = ""; renderCart(); }
+
+        function openLooseCalcModal(idx) {
+            var item = cart[idx]; if (!item) return;
+            document.getElementById("lc-cart-index").value = idx;
+            document.getElementById("lc-item-name").innerText = "⚖️ " + item.name;
+            document.getElementById("lc-rate-info").innerText = `दर: ₹${Number(item.sellPrice || 0).toFixed(2)} प्रति यूनिट/Kg`;
+            document.getElementById("lc-rupee-input").value = "";
+            document.getElementById("lc-gram-input").value = "";
+            document.getElementById("loose-calc-modal").style.display = "flex";
+        }
+        function applyLooseByRupee(closeAfter = false) {
+            var idx = parseInt(document.getElementById("lc-cart-index").value, 10);
+            var item = cart[idx]; if (!item || !item.sellPrice) return;
+            var amt = parseFloat(document.getElementById("lc-rupee-input").value);
+            if (isNaN(amt) || amt <= 0) return;
+            item.qty = parseFloat((amt / item.sellPrice).toFixed(4));
+            item.rawTotal = parseFloat(amt.toFixed(2));
+            renderCart();
+            if (closeAfter) document.getElementById("loose-calc-modal").style.display = "none";
+        }
+        function applyLooseByGram(closeAfter = false) {
+            var idx = parseInt(document.getElementById("lc-cart-index").value, 10);
+            var item = cart[idx]; if (!item || !item.sellPrice) return;
+            var grams = parseFloat(document.getElementById("lc-gram-input").value);
+            if (isNaN(grams) || grams <= 0) return;
+            var kgQty = grams / 1000;
+            item.qty = parseFloat(kgQty.toFixed(4));
+            item.rawTotal = parseFloat((item.qty * item.sellPrice).toFixed(2));
+            renderCart();
+            if (closeAfter) document.getElementById("loose-calc-modal").style.display = "none";
+        }
 
         function getCartTotals() {
             var totalQty = 0, subTotal = 0, rawProfit = 0;
@@ -497,21 +594,33 @@
                 var rTot = c.rawTotal !== undefined ? c.rawTotal : (c.qty * c.sellPrice);
                 totalQty += c.qty; subTotal += rTot; rawProfit += (c.sellPrice - (c.buyPrice || 0)) * c.qty;
             });
-            var dInp = document.getElementById("cart-discount-input");
-            var disc = Math.max(0, parseFloat(dInp ? dInp.value : 0) || 0);
-            if (disc > subTotal) disc = subTotal;
 
-            var eachCut = cart.length > 0 ? (disc / cart.length) : 0;
+            var dTypeEl = document.getElementById("cart-discount-type");
+            var dInp = document.getElementById("cart-discount-input");
+            var dType = dTypeEl ? dTypeEl.value : "PERCENT";
+            var rawVal = Math.max(0, parseFloat(dInp ? dInp.value : 0) || 0);
+
+            var disc = 0, discountText = "";
+            if (dType === "PERCENT") {
+                var pct = Math.min(100, rawVal);
+                disc = parseFloat(((subTotal * pct) / 100).toFixed(2));
+                if (pct > 0) discountText = `${pct}% (-₹${disc.toFixed(2)})`;
+            } else {
+                disc = Math.min(subTotal, rawVal);
+                if (disc > 0) discountText = `₹${disc.toFixed(2)}`;
+            }
+
             var adjustedItems = cart.map(c => {
                 var rTot = c.rawTotal !== undefined ? c.rawTotal : (c.qty * c.sellPrice);
-                var finalTot = Math.max(0, rTot - eachCut);
+                var shareCut = subTotal > 0 ? ((rTot / subTotal) * disc) : 0;
+                var finalTot = Math.max(0, rTot - shareCut);
                 var effRate = c.qty > 0 ? (finalTot / c.qty) : c.sellPrice;
-                return { ...c, rawTotal: rTot, discountShare: parseFloat(eachCut.toFixed(2)), effectiveRate: parseFloat(effRate.toFixed(2)), total: parseFloat(finalTot.toFixed(2)) };
+                return { ...c, rawTotal: rTot, discountShare: parseFloat(shareCut.toFixed(2)), effectiveRate: parseFloat(effRate.toFixed(2)), total: parseFloat(finalTot.toFixed(2)) };
             });
 
-            var grandTotal = Math.max(0, subTotal - disc);
-            var totalProfit = rawProfit - disc;
-            return { totalQty, subTotal, discount: disc, grandTotal, totalProfit, adjustedItems };
+            var grandTotal = parseFloat(Math.max(0, subTotal - disc).toFixed(2));
+            var totalProfit = parseFloat((rawProfit - disc).toFixed(2));
+            return { totalQty, subTotal, discount: disc, discountType: dType, discountRaw: rawVal, discountText, grandTotal, totalProfit, adjustedItems };
         }
 
         function renderCart() {
@@ -524,16 +633,17 @@
                 return;
             }
             container.innerHTML = "";
-            var { totalQty, subTotal, discount, grandTotal, adjustedItems } = getCartTotals();
+            var { totalQty, subTotal, discount, discountText, grandTotal, adjustedItems } = getCartTotals();
 
             adjustedItems.forEach((c, idx) => {
                 var div = document.createElement("div"); div.className = "cart-row";
                 var cutNote = c.discountShare > 0 ? ` <span style="color:#fbbf24;">(-₹${c.discountShare.toFixed(1)})</span>` : "";
-                div.innerHTML = `<div style="flex:1;"><b style="color:#fff; font-size:13px;">${c.name}</b><br><small style="color:#94a3b8;">₹${c.sellPrice.toFixed(1)} × ${c.qty}${cutNote}</small></div>
-                    <div style="display:flex; align-items:center; gap:5px;"><div class="qty-control">
-                        <button class="qty-btn" onclick="stepCartQty(${idx}, 'MINUS')">−</button><b style="font-size:12.5px; color:#fff; min-width:26px; text-align:center;">${c.qty}</b>
-                        <button class="qty-btn" onclick="stepCartQty(${idx}, 'PLUS')">+</button><button class="qty-btn half-btn" onclick="stepCartQty(${idx}, 'HALF')">+0.5</button>
-                    </div><b style="color:#10b981; font-size:13.5px; min-width:52px; text-align:right;">₹${c.total.toFixed(2)}</b>
+                var dispQty = Number(c.qty.toFixed(3));
+                div.innerHTML = `<div style="flex:1;"><b style="color:#fff; font-size:13px;">${c.name}</b><br><small style="color:#94a3b8;">₹${c.sellPrice.toFixed(1)} × ${dispQty}${cutNote}</small></div>
+                    <div style="display:flex; align-items:center; gap:4px;"><div class="qty-control">
+                        <button class="qty-btn" onclick="stepCartQty(${idx}, 'MINUS')">−</button><b style="font-size:12px; color:#fff; min-width:24px; text-align:center;">${dispQty}</b>
+                        <button class="qty-btn" onclick="stepCartQty(${idx}, 'PLUS')">+</button><button class="qty-btn half-btn" onclick="openLooseCalcModal(${idx})" title="₹ या Gram से हिसाब">⚖️</button>
+                    </div><b style="color:#10b981; font-size:13.5px; min-width:50px; text-align:right;">₹${c.total.toFixed(2)}</b>
                     <button onclick="removeCartItemByIndex(${idx})" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#ef4444; border-radius:6px; padding:3px 6px; font-size:11px; cursor:pointer;">✕</button></div>`;
                 container.appendChild(div);
             });
@@ -541,10 +651,10 @@
             if (subInfo) {
                 if (discount > 0) {
                     subInfo.style.display = "block";
-                    subInfo.innerText = `Subtotal: ₹${subTotal.toFixed(2)} | Discount: -₹${discount.toFixed(2)} (प्रति आइटम -₹${(discount / cart.length).toFixed(2)})`;
+                    subInfo.innerText = `Subtotal: ₹${subTotal.toFixed(2)} | छूट: ${discountText}`;
                 } else subInfo.style.display = "none";
             }
-            totalQtyEl.innerText = parseFloat(totalQty.toFixed(2));
+            totalQtyEl.innerText = parseFloat(totalQty.toFixed(3));
             grandTotalEl.innerText = "₹" + grandTotal.toFixed(2);
         }
         </script>
@@ -584,18 +694,77 @@
             onlineImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=${pxSize}x${pxSize}&data=${encodeURIComponent(upiUrl)}`;
         }
 
-        async function checkoutSale(paymentMode = "CASH") {
+        // 💵 OPEN CASH SETTLE / RETURN CHANGE CALCULATOR
+        function openCashSettleModal() {
             if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
-            var { totalQty, discount, grandTotal, totalProfit, adjustedItems } = getCartTotals();
+            var { grandTotal } = getCartTotals();
+            document.getElementById("cs-bill-total").innerText = "₹" + grandTotal.toFixed(2);
+            document.getElementById("cs-given-input").value = "";
+            document.getElementById("cs-return-label").innerText = "ग्राहक को वापस करें (Change):";
+            document.getElementById("cs-return-amount").innerText = "₹0.00";
+            document.getElementById("cs-return-amount").style.color = "#fbbf24";
+            document.getElementById("cash-settle-modal").style.display = "flex";
+            setTimeout(() => { var inp = document.getElementById("cs-given-input"); if (inp) inp.focus(); }, 100);
+        }
+
+        function setCashGivenNote(val) {
+            var { grandTotal } = getCartTotals();
+            var inp = document.getElementById("cs-given-input");
+            inp.value = val === "EXACT" ? grandTotal.toFixed(2) : val;
+            calculateCashReturn();
+        }
+
+        function calculateCashReturn() {
+            var { grandTotal } = getCartTotals();
+            var given = parseFloat(document.getElementById("cs-given-input").value);
+            var lbl = document.getElementById("cs-return-label");
+            var amtEl = document.getElementById("cs-return-amount");
+            var box = document.getElementById("cs-return-box");
+
+            if (isNaN(given) || given === 0) {
+                lbl.innerText = "ग्राहक को वापस करें (Change):";
+                amtEl.innerText = "₹0.00";
+                amtEl.style.color = "#fbbf24";
+                box.style.borderColor = "#fbbf24";
+                return;
+            }
+            var diff = parseFloat((given - grandTotal).toFixed(2));
+            if (diff >= 0) {
+                lbl.innerText = "✅ ग्राहक को वापस करें (Return Change):";
+                amtEl.innerText = "₹" + diff.toFixed(2);
+                amtEl.style.color = "#10b981";
+                box.style.borderColor = "#10b981";
+            } else {
+                lbl.innerText = "⚠️ अभी और लेने हैं (Short):";
+                amtEl.innerText = "₹" + Math.abs(diff).toFixed(2);
+                amtEl.style.color = "#ef4444";
+                box.style.borderColor = "#ef4444";
+            }
+        }
+
+        function confirmCashSettle() {
+            var { grandTotal } = getCartTotals();
+            var given = parseFloat(document.getElementById("cs-given-input").value);
+            var returnNote = "";
+            if (!isNaN(given) && given > grandTotal) {
+                returnNote = `\nदिए: ₹${given.toFixed(2)} | वापस किए: ₹${(given - grandTotal).toFixed(2)}`;
+            }
+            document.getElementById("cash-settle-modal").style.display = "none";
+            checkoutSale("CASH", returnNote);
+        }
+
+        async function checkoutSale(paymentMode = "CASH", extraNote = "") {
+            if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
+            var { totalQty, discount, discountText, grandTotal, totalProfit, adjustedItems } = getCartTotals();
             var cust = document.getElementById("cust-name-input").value.trim() || "नकद पर्ची";
             for (let c of cart) {
                 var prod = productsCache.find(p => p.id === c.id);
-                if (prod) { prod.stockQty = Math.max(0, parseFloat((prod.stockQty - c.qty).toFixed(2))); await idbPut("products", prod); }
+                if (prod) { prod.stockQty = Math.max(0, parseFloat((prod.stockQty - c.qty).toFixed(4))); await idbPut("products", prod); }
             }
             var now = new Date();
-            var saleItem = { id: Date.now(), cart: adjustedItems, discount, customer: cust, totalQty, total: grandTotal, profit: totalProfit, mode: paymentMode, date: getFormattedDate(now), monthKey: getCurrentMonthKey(now), time: getFormattedTime(now) };
+            var saleItem = { id: Date.now(), cart: adjustedItems, discount, discountText, customer: cust, totalQty: parseFloat(totalQty.toFixed(3)), total: grandTotal, profit: totalProfit, mode: paymentMode, date: getFormattedDate(now), monthKey: getCurrentMonthKey(now), time: getFormattedTime(now) };
             await idbPut("sales", saleItem); salesCache.unshift(saleItem);
-            triggerBeep(); alert(`✅ बिक्री पूरी हुई! (${paymentMode})\nकुल रकम: ₹${grandTotal.toFixed(2)}\nमुनाफा: ₹${totalProfit.toFixed(2)}`);
+            triggerBeep(); alert(`✅ बिक्री पूरी हुई! (${paymentMode})\nकुल रकम: ₹${grandTotal.toFixed(2)}${extraNote}\nमुनाफा: ₹${totalProfit.toFixed(2)}`);
             clearCart(); document.getElementById("cust-name-input").value = "";
             renderStockList(); renderDailyReport();
         }
@@ -610,19 +779,19 @@
         }
         function confirmUPIPaid() { document.getElementById("counter-upi-modal").style.display = "none"; checkoutSale('UPI'); }
 
-        function populateAndShowSlipModal(itemsList, grandTotal, customerName, dateTimeStr, modeText, discAmt = 0) {
-            currentSlipContext = { items: itemsList, total: grandTotal, discount: discAmt, customer: customerName, dateTime: dateTimeStr, mode: modeText };
+        function populateAndShowSlipModal(itemsList, grandTotal, customerName, dateTimeStr, modeText, discAmt = 0, discText = "") {
+            currentSlipContext = { items: itemsList, total: grandTotal, discount: discAmt, discountText: discText || `₹${Number(discAmt).toFixed(2)}`, customer: customerName, dateTime: dateTimeStr, mode: modeText };
             document.getElementById("slip-time").innerText = `Date: ${dateTimeStr}`;
             document.getElementById("slip-customer").innerText = customerName;
             document.getElementById("slip-total-amount").innerText = `₹${Number(grandTotal).toFixed(2)}`;
             var dRow = document.getElementById("slip-discount-row");
-            if (discAmt > 0) { dRow.style.display = "block"; dRow.innerText = `छूट / Discount: -₹${Number(discAmt).toFixed(2)}`; }
+            if (discAmt > 0) { dRow.style.display = "block"; dRow.innerText = `छूट / Discount: ${currentSlipContext.discountText}`; }
             else dRow.style.display = "none";
 
             var html = `<div style="display:flex; justify-content:space-between; font-weight:bold; border-bottom:1px solid #cbd5e1; padding-bottom:3px; margin-bottom:4px;"><span>सामान</span><span>रकम</span></div>`;
             itemsList.forEach((c, idx) => {
                 var t = c.total !== undefined ? c.total : (c.qty * c.sellPrice);
-                html += `<div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span>${idx+1}. ${c.name} (${c.qty}×₹${c.sellPrice})</span><b>₹${Number(t).toFixed(2)}</b></div>`;
+                html += `<div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span>${idx+1}. ${c.name} (${Number(Number(c.qty).toFixed(3))}×₹${c.sellPrice})</span><b>₹${Number(t).toFixed(2)}</b></div>`;
             });
             document.getElementById("slip-items-table").innerHTML = html;
             var upiUrl = `upi://pay?pa=${UPI_ID}&pn=Sona%20Store&am=${Number(grandTotal).toFixed(2)}&cu=INR`;
@@ -631,15 +800,14 @@
         }
         function openScreenSlip() {
             if (cart.length === 0) { alert("कार्ट खाली है!"); return; }
-            var { grandTotal, discount, adjustedItems } = getCartTotals(), now = new Date();
-            populateAndShowSlipModal(adjustedItems, grandTotal, document.getElementById("cust-name-input").value.trim() || "ग्राहक", `${getFormattedDate(now)}, ${getFormattedTime(now)}`, "", discount);
+            var { grandTotal, discount, discountText, adjustedItems } = getCartTotals(), now = new Date();
+            populateAndShowSlipModal(adjustedItems, grandTotal, document.getElementById("cust-name-input").value.trim() || "ग्राहक", `${getFormattedDate(now)}, ${getFormattedTime(now)}`, "", discount, discountText);
         }
         function openHistoricalSlip(saleId) {
             var s = salesCache.find(x => x.id === saleId); if (!s) return;
-            triggerBeep(); populateAndShowSlipModal(s.cart || [], s.total || 0, s.customer || "ग्राहक", `${s.date}, ${s.time}`, s.mode || "CASH", s.discount || 0);
+            triggerBeep(); populateAndShowSlipModal(s.cart || [], s.total || 0, s.customer || "ग्राहक", `${s.date}, ${s.time}`, s.mode || "CASH", s.discount || 0, s.discountText || "");
         }
 
-        // 📄 BILL DIRECT PDF DOWNLOAD + APK PRINT/SAVE AS PDF FALLBACK
         async function saveBillAsPhoto() {
             var paper = document.getElementById("store-slip-paper");
             if (!paper) return;
@@ -707,8 +875,8 @@
             if (!phone || phone.length < 10) { alert("10 अंकों का सही नंबर लिखें!"); return; }
             var clean = phone.length === 10 ? "91" + phone : phone;
             var list = "";
-            currentSlipContext.items.forEach((c, idx) => { list += `${idx+1}. *${c.name}* (${c.qty} × ₹${c.sellPrice}) = ₹${(c.total || c.qty * c.sellPrice).toFixed(2)}\n`; });
-            var discLine = currentSlipContext.discount > 0 ? `🏷️ *छूट:* -₹${Number(currentSlipContext.discount).toFixed(2)}\n` : "";
+            currentSlipContext.items.forEach((c, idx) => { list += `${idx+1}. *${c.name}* (${Number(Number(c.qty).toFixed(3))} × ₹${c.sellPrice}) = ₹${(c.total || c.qty * c.sellPrice).toFixed(2)}\n`; });
+            var discLine = currentSlipContext.discount > 0 ? `🏷️ *छूट:* ${currentSlipContext.discountText}\n` : "";
             var msg = `📦 *${STORE_NAME}*\n👑 ${PROPRIETOR}\n👤 *ग्राहक:* *${custName}*\n🕒 *तारीख:* ${currentSlipContext.dateTime}\n--------------------------------\n${list}--------------------------------\n${discLine}💰 *कुल बिल:* *₹${Number(currentSlipContext.total).toFixed(2)}*\n📲 *UPI ID (Copy करें):* ${UPI_ID}\n\n🙏 धन्यवाद! फिर पधारें।`;
             document.getElementById("whatsapp-send-modal").style.display = "none";
             window.location.href = `https://api.whatsapp.com/send?phone=${clean}&text=${encodeURIComponent(msg)}`;
@@ -723,7 +891,7 @@
         function shareMarketOrderWhatsApp() {
             var lowItems = productsCache.filter(p => (p.stockQty || 0) <= 5);
             if (lowItems.length === 0) { alert("सब ठीक है! कोई कम स्टॉक नहीं है।"); return; }
-            var list = lowItems.map((p, i) => `${i+1}. *${p.name}* (${p.stockQty} पीस)`).join("\n");
+            var list = lowItems.map((p, i) => `${i+1}. *${p.name}* (${p.stockQty})`).join("\n");
             window.location.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(`🛒 *बाजार आर्डर लिस्ट*\n\n${list}`)}`;
         }
         function openProductModal(editId = null, prefilledBarcode = "") {
@@ -752,7 +920,7 @@
                 if (oldP) {
                     var prevAdded = oldP.totalAddedQty !== undefined ? oldP.totalAddedQty : oldP.stockQty;
                     var diff = qty - (oldP.stockQty || 0);
-                    totalAdded = diff > 0 ? parseFloat((prevAdded + diff).toFixed(2)) : prevAdded;
+                    totalAdded = diff > 0 ? parseFloat((prevAdded + diff).toFixed(4)) : prevAdded;
                 }
             }
             var item = { id: id ? parseFloat(id) : Date.now(), barcode, name, buyPrice: buy, sellPrice: sell, stockQty: qty, totalAddedQty: totalAdded };
@@ -768,15 +936,16 @@
             var buy = p.buyPrice || 0, sell = p.sellPrice || 0, rem = p.stockQty || 0;
             var added = p.totalAddedQty !== undefined ? p.totalAddedQty : rem;
             if (added < rem) added = rem;
-            var sold = parseFloat(Math.max(0, added - rem).toFixed(2));
+            var sold = parseFloat(Math.max(0, added - rem).toFixed(3));
             var margin = sell - buy;
 
+            document.getElementById
             document.getElementById("id-item-name").innerText = "📊 " + p.name;
             document.getElementById("id-buy").innerText = "₹" + buy.toFixed(2);
             document.getElementById("id-sell").innerText = "₹" + sell.toFixed(2);
-            document.getElementById("id-added").innerText = added + " पीस";
-            document.getElementById("id-rem").innerText = rem + " पीस";
-            document.getElementById("id-sold-qty").innerText = sold + " पीस";
+            document.getElementById("id-added").innerText = Number(added.toFixed(3));
+            document.getElementById("id-rem").innerText = Number(rem.toFixed(3));
+            document.getElementById("id-sold-qty").innerText = sold;
             document.getElementById("id-sold-val").innerText = "₹" + (sold * sell).toFixed(2);
             document.getElementById("id-sold-prof").innerText = "₹" + (sold * margin).toFixed(2);
             document.getElementById("id-rem-val").innerText = "₹" + (rem * sell).toFixed(2);
@@ -798,7 +967,7 @@
                 var div = document.createElement("div");
                 div.style.cssText = `background:var(--panel-inner); padding:10px 12px; border-radius:12px; margin-bottom:8px; border:1px solid ${isLow ? '#ef4444' : '#1e293b'}; display:flex; justify-content:space-between; align-items:center;`;
                 div.innerHTML = `<div><b style="color:#fff;">${p.name}</b> ${isLow ? '<span style="background:#ef4444; color:#fff; font-size:9px; padding:2px 5px; border-radius:4px;">कम</span>' : ''}<br>
-                    <small style="color:#38bdf8;">📟 ${p.barcode}</small> • <small style="color:#10b981;">₹${p.sellPrice}</small> • <small style="color:#fbbf24;">स्टॉक: ${p.stockQty}</small></div>
+                    <small style="color:#38bdf8;">📟 ${p.barcode}</small> • <small style="color:#10b981;">₹${p.sellPrice}</small> • <small style="color:#fbbf24;">स्टॉक: ${Number(Number(p.stockQty || 0).toFixed(3))}</small></div>
                     <div style="display:flex; gap:5px;">
                         <button onclick="openItemDetailsModal(${p.id})" style="background:#0284c7; color:#fff; border:none; padding:6px 9px; border-radius:6px; cursor:pointer;">📊</button>
                         <button onclick="openProductModal(${p.id})" style="background:#2563eb; color:#fff; border:none; padding:6px 9px; border-radius:6px; cursor:pointer;">✏️</button>
@@ -807,8 +976,8 @@
                 container.appendChild(div);
             });
         }
-            </script>
-                <script>
+    </script>
+        <script>
         function isTwoDaysDue(cust) {
             if (!cust || (cust.balance || 0) <= 0) return false;
             if (!cust.lastReminderAt) return true;
@@ -834,10 +1003,10 @@
             var { totalQty, discount, grandTotal, totalProfit, adjustedItems } = getCartTotals();
             for (let c of cart) {
                 var prod = productsCache.find(p => p.id === c.id);
-                if (prod) { prod.stockQty = Math.max(0, parseFloat((prod.stockQty - c.qty).toFixed(2))); await idbPut("products", prod); }
+                if (prod) { prod.stockQty = Math.max(0, parseFloat((prod.stockQty - c.qty).toFixed(4))); await idbPut("products", prod); }
             }
             var now = new Date(), dateStr = getFormattedDate(now), timeStr = getFormattedTime(now);
-            var saleItem = { id: Date.now(), cart: adjustedItems, discount, customer: name, totalQty, total: grandTotal, profit: totalProfit, mode: "UDHAR", date: dateStr, monthKey: getCurrentMonthKey(now), time: timeStr };
+            var saleItem = { id: Date.now(), cart: adjustedItems, discount, customer: name, totalQty: parseFloat(totalQty.toFixed(3)), total: grandTotal, profit: totalProfit, mode: "UDHAR", date: dateStr, monthKey: getCurrentMonthKey(now), time: timeStr };
             await idbPut("sales", saleItem); salesCache.unshift(saleItem);
 
             var existing = khataCache.find(x => String(x.name || "").toLowerCase() === name.toLowerCase());
@@ -901,7 +1070,7 @@
                     d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#34d399; font-weight:bold;"><span>🟢 - ₹${Number(en.amount).toFixed(2)} (${modeLbl} जमा)</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : 0).toFixed(0)}</span></div><small style="color:#6ee7b7;">📅 ${en.date} • ⏰ ${en.time || ''}</small>`;
                 } else {
                     d.style.cssText = "background:rgba(239,68,68,0.12); border:1px solid #ef4444; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
-                    var itemsHtml = (en.items || []).map(it => `<div style="display:flex; justify-content:space-between; color:#f1f5f9; font-size:11.5px; margin-top:2px;"><span>• ${it.name} (${it.qty}×₹${it.sellPrice})</span><b>₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}</b></div>`).join("");
+                    var itemsHtml = (en.items || []).map(it => `<div style="display:flex; justify-content:space-between; color:#f1f5f9; font-size:11.5px; margin-top:2px;"><span>• ${it.name} (${Number(Number(it.qty).toFixed(3))}×₹${it.sellPrice})</span><b>₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}</b></div>`).join("");
                     d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#fca5a5; font-weight:bold;"><span>🔴 + ₹${Number(en.amount).toFixed(2)} (उधार लिया)</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : en.amount).toFixed(0)}</span></div><small style="color:#94a3b8;">📅 ${en.date} • ⏰ ${en.time || ''}</small>${itemsHtml}`;
                 }
                 box.appendChild(d);
@@ -970,7 +1139,7 @@
                         details += `🟢 *${en.date} (${en.time || ''}):* -₹${Number(en.amount).toFixed(2)} [${mLbl} जमा | बाकी ₹${Number(en.balAfter !== undefined ? en.balAfter : 0).toFixed(0)}]\n`;
                     } else {
                         details += `🔴 *${en.date} (${en.time || ''}):* +₹${Number(en.amount).toFixed(2)} [उधार | बाकी ₹${Number(en.balAfter !== undefined ? en.balAfter : en.amount).toFixed(0)}]\n`;
-                        (en.items || []).forEach(it => { details += `  • ${it.name} (${it.qty} × ₹${it.sellPrice}) = ₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}\n`; });
+                        (en.items || []).forEach(it => { details += `  • ${it.name} (${Number(Number(it.qty).toFixed(3))} × ₹${it.sellPrice}) = ₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}\n`; });
                     }
                 });
             } else details = `• बकाया: ₹${Number(cust.balance || 0).toFixed(2)}\n`;
@@ -1036,7 +1205,6 @@
             if (daySales.length === 0) container.innerHTML = '<p style="text-align:center; padding:15px; color:#64748b;">आज कोई एंट्री नहीं है।</p>';
         }
 
-        // 📅 ALWAYS VISIBLE MONTHLY REPORT (AUTO-UPDATES NEXT MONTH)
         function checkMonthlyReportPopup() {
             var now = new Date();
             var prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -1057,7 +1225,6 @@
             popup.style.display = "block";
         }
 
-        // 📄 MONTHLY REPORT DIRECT PDF DOWNLOAD + APK PRINT/SAVE AS PDF FALLBACK
         async function downloadPrevMonthPDF() {
             if (!pendingReportMonthKey) return;
             if (typeof html2pdf === "undefined") {
@@ -1076,7 +1243,7 @@
                 var pr = calculateSaleProfit(s);
                 tSale += (s.total || 0);
                 tProf += pr;
-                var items = (s.cart || []).map(c => `${c.name} (${c.qty})`).join(", ");
+                var items = (s.cart || []).map(c => `${c.name} (${Number(Number(c.qty).toFixed(3))})`).join(", ");
                 return `<tr>
                     <td style="border:1px solid #94a3b8; padding:5px; text-align:center;">${i+1}</td>
                     <td style="border:1px solid #94a3b8; padding:5px;">${s.date}<br><small>${s.time||''}</small></td>
