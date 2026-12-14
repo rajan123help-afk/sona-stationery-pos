@@ -1200,30 +1200,55 @@
             await syncFromIndexedDB();
         }
 
-        function openKhataDetailModal(id) {
-            var cust = khataCache.find(k => k.id === id); if (!cust) return;
-            document.getElementById("kd-cust-name").innerText = "👤 " + cust.name;
-            document.getElementById("kd-cust-phone").innerText = "📞 " + (cust.phone || "नंबर नहीं");
-            document.getElementById("kd-cust-balance").innerText = "₹" + Number(cust.balance || 0).toFixed(2);
-            var entries = getCustomerCreditEntries(cust), box = document.getElementById("kd-items-list"); box.innerHTML = "";
-            if (entries.length === 0) box.innerHTML = `<p style="text-align:center; color:#94a3b8;">बकाया: ₹${Number(cust.balance || 0).toFixed(2)}</p>`;
-            entries.forEach(en => {
-                var d = document.createElement("div");
-                if (en.type === "PAID") {
-                    var modeLbl = en.mode === "UPI" ? "Online/UPI" : (en.mode === "RETURN" ? "Bill Return" : "Cash");
-                    d.style.cssText = "background:rgba(16,185,129,0.14); border:1px solid #10b981; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
-                    d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#34d399; font-weight:bold;"><span>🟢 - ₹${Number(en.amount).toFixed(2)} (${modeLbl})</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : 0).toFixed(0)}</span></div><small style="color:#6ee7b7;">📅 ${en.date} • ⏰ ${en.time || ''}</small>`;
-                } else {
-                    d.style.cssText = "background:rgba(239,68,68,0.12); border:1px solid #ef4444; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
-                    var itemsHtml = (en.items || []).map(it => `<div style="display:flex; justify-content:space-between; color:#f1f5f9; font-size:11.5px; margin-top:2px;"><span>• ${it.name} (${Number(Number(it.qty).toFixed(3))}×₹${it.sellPrice})</span><b>₹${Number(it.total || it.qty * it.sellPrice).toFixed(2)}</b></div>`).join("");
-                    d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#fca5a5; font-weight:bold;"><span>🔴 + ₹${Number(en.amount).toFixed(2)} (उधार लिया)</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : en.amount).toFixed(0)}</span></div><small style="color:#94a3b8;">📅 ${en.date} • ⏰ ${en.time || ''}</small>${itemsHtml}`;
+                function openKhataDetailModal(id) {
+            try {
+                var cust = khataCache.find(k => String(k.id) === String(id));
+                if (!cust) { alert("ग्राहक का खाता नहीं मिला!"); return; }
+
+                var modal = document.getElementById("khata-detail-modal");
+                if (!modal) { alert("❌ Part 3 में khata-detail-modal नहीं मिला!"); return; }
+
+                var nameEl = document.getElementById("kd-cust-name");
+                var phoneEl = document.getElementById("kd-cust-phone");
+                var balEl = document.getElementById("kd-cust-balance");
+                var box = document.getElementById("kd-items-list");
+
+                if (nameEl) nameEl.innerText = "👤 " + (cust.name || "ग्राहक");
+                if (phoneEl) phoneEl.innerText = "📞 " + (cust.phone || "नंबर नहीं");
+                if (balEl) balEl.innerText = "₹" + Number(cust.balance || 0).toFixed(2);
+
+                var entries = getCustomerCreditEntries(cust) || [];
+                if (box) {
+                    box.innerHTML = "";
+                    if (entries.length === 0) {
+                        box.innerHTML = `<p style="text-align:center; color:#94a3b8;">बकाया: ₹${Number(cust.balance || 0).toFixed(2)}</p>`;
+                    }
+                    entries.forEach(en => {
+                        var d = document.createElement("div");
+                        if (en.type === "PAID") {
+                            var modeLbl = en.mode === "UPI" ? "Online/UPI" : (en.mode === "RETURN" ? "Bill Return" : "Cash");
+                            d.style.cssText = "background:rgba(16,185,129,0.14); border:1px solid #10b981; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
+                            d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#34d399; font-weight:bold;"><span>🟢 - ₹${Number(en.amount || 0).toFixed(2)} (${modeLbl})</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : 0).toFixed(0)}</span></div><small style="color:#6ee7b7;">📅 ${en.date || ''} • ⏰ ${en.time || ''}</small>`;
+                        } else {
+                            d.style.cssText = "background:rgba(239,68,68,0.12); border:1px solid #ef4444; padding:8px 10px; border-radius:8px; margin-bottom:6px;";
+                            var itemsArr = Array.isArray(en.items) ? en.items : [];
+                            var itemsHtml = itemsArr.map(it => `<div style="display:flex; justify-content:space-between; color:#f1f5f9; font-size:11.5px; margin-top:2px;"><span>• ${it.name || ''} (${Number(Number(it.qty || 1).toFixed(3))}×₹${Number(it.sellPrice || 0)})</span><b>₹${Number(it.total !== undefined ? it.total : (Number(it.qty || 1) * Number(it.sellPrice || 0))).toFixed(2)}</b></div>`).join("");
+                            d.innerHTML = `<div style="display:flex; justify-content:space-between; color:#fca5a5; font-weight:bold;"><span>🔴 + ₹${Number(en.amount || 0).toFixed(2)} (उधार लिया)</span><span>बाकी: ₹${Number(en.balAfter !== undefined ? en.balAfter : (en.amount || 0)).toFixed(0)}</span></div><small style="color:#94a3b8;">📅 ${en.date || ''} • ⏰ ${en.time || ''}</small>${itemsHtml}`;
+                        }
+                        box.appendChild(d);
+                    });
                 }
-                box.appendChild(d);
-            });
-            document.getElementById("kd-wa-btn").onclick = () => { document.getElementById("khata-detail-modal").style.display = "none"; sendKhataReminder(cust.id); };
-            var pdfBtn = document.getElementById("kd-pdf-btn");
-            if (pdfBtn) pdfBtn.onclick = () => downloadKhataPassbookPDF(cust.id);
-            document.getElementById("khata-detail-modal").style.display = "block";
+
+                var waBtn = document.getElementById("kd-wa-btn");
+                if (waBtn) waBtn.onclick = () => { modal.style.display = "none"; sendKhataReminder(cust.id); };
+
+                var pdfBtn = document.getElementById("kd-pdf-btn");
+                if (pdfBtn) pdfBtn.onclick = () => downloadKhataPassbookPDF(cust.id);
+
+                modal.style.display = "block";
+            } catch (err) {
+                alert("Passbook Error: " + err.message);
+            }
         }
 
          // 📄 KHATA PASSBOOK PDF WITH UPI QR CODE
