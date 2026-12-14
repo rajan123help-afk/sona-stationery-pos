@@ -851,13 +851,14 @@
             populateAndShowSlipModal(s.cart || [], s.total || 0, s.customer || "ग्राहक", `${s.date}, ${s.time}`, s.mode || "CASH", s.discount || 0, s.discountText || "", s.id, !!s.isKhataRecovery);
         }
 
+        // ↩️ RETURN & EXCHANGE: LOAD ITEMS DIRECTLY INTO BILLING CART
         async function returnAndCancelBill() {
             var saleId = currentSlipContext.saleId;
             if (!saleId) return;
             var sale = salesCache.find(x => x.id === saleId);
             if (!sale) return;
 
-            if (!confirm(`क्या आप ₹${Number(sale.total || 0).toFixed(2)} का यह बिल वापस (Return) करना चाहते हैं?\n\n• सारा सामान वापस स्टॉक में जुड़ जाएगा\n• बिक्री व मुनाफा से यह बिल हट जाएगा`)) return;
+            if (!confirm(`क्या आप ₹${Number(sale.total || 0).toFixed(2)} के इस बिल को बदलने (Edit / Exchange) के लिए Billing पेज पर खोलना चाहते हैं?`)) return;
 
             for (let c of (sale.cart || [])) {
                 var prod = productsCache.find(p => p.id === c.id) || productsCache.find(p => String(p.name || "").toLowerCase() === String(c.name || "").toLowerCase());
@@ -866,6 +867,7 @@
                     await idbPut("products", prod);
                 }
             }
+
             if (sale.mode === "UDHAR") {
                 var cust = khataCache.find(k => String(k.name || "").toLowerCase().trim() === String(sale.customer || "").toLowerCase().trim());
                 if (cust) {
@@ -878,10 +880,36 @@
             }
 
             await idbDelete("sales", saleId);
+
+            cart = (sale.cart || []).map(c => ({
+                id: c.id,
+                barcode: c.barcode || "",
+                name: c.name,
+                buyPrice: c.buyPrice || 0,
+                sellPrice: c.sellPrice || 0,
+                qty: c.qty || 1,
+                rawTotal: c.rawTotal !== undefined ? c.rawTotal : ((c.qty || 1) * (c.sellPrice || 0))
+            }));
+
+            var custInp = document.getElementById("cust-name-input");
+            if (custInp) custInp.value = (sale.customer && sale.customer !== "नकद पर्ची") ? sale.customer : "";
+
+            var dTypeEl = document.getElementById("cart-discount-type");
+            var dInp = document.getElementById("cart-discount-input");
+            if (dTypeEl && dInp) {
+                if (sale.discount > 0) {
+                    dTypeEl.value = "FLAT";
+                    dInp.value = sale.discount;
+                } else {
+                    dInp.value = "";
+                }
+            }
+
             document.getElementById("screen-slip-modal").style.display = "none";
             await syncFromIndexedDB();
-            alert(`✅ ₹${Number(sale.total || 0).toFixed(2)} का बिल वापस हो गया और स्टॉक जुड़ गया!\n\nअगर ग्राहक दूसरा सामान ले रहा है, तो अब नया बिल बना लें।`);
             switchNavTab("billing");
+
+            alert(`✅ बिल Billing पेज पर खुल गया है!\n(पुराना बिल: ₹${Number(sale.total || 0).toFixed(2)})\n\nअब जो सामान हटाना (✕) या नया जोड़ना है, वह करके नया बिल सेव कर दें।`);
         }
 
         async function saveBillAsPhoto() {
@@ -976,7 +1004,7 @@
             if (!confirm("क्या आप इस सामान को हटाना चाहते हैं?")) return;
             await idbDelete("products", id); await syncFromIndexedDB();
         }
-       function openItemDetailsModal(id) {
+        function openItemDetailsModal(id) {
             var p = productsCache.find(x => x.id === id); if (!p) return;
             var buy = p.buyPrice || 0, sell = p.sellPrice || 0, rem = p.stockQty || 0;
             var added = p.totalAddedQty !== undefined ? p.totalAddedQty : rem;
