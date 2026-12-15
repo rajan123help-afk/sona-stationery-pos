@@ -1247,7 +1247,7 @@
             await syncFromIndexedDB();
         }
 
-                function openKhataDetailModal(id) {
+        function openKhataDetailModal(id) {
             try {
                 var cust = khataCache.find(k => String(k.id) === String(id));
                 if (!cust) { alert("ग्राहक का खाता नहीं मिला!"); return; }
@@ -1298,9 +1298,9 @@
             }
         }
 
-         // 📄 KHATA PASSBOOK PDF WITH UPI QR CODE
+        // 📄 KHATA PASSBOOK PDF WITH FIXED FULL UPI QR CODE
         async function downloadKhataPassbookPDF(id) {
-            var cust = khataCache.find(k => k.id === id);
+            var cust = khataCache.find(k => String(k.id) === String(id));
             if (!cust) return;
             if (typeof html2pdf === "undefined") { alert("इंटरनेट ऑन रखें, PDF इंजन लोड हो रहा है!"); return; }
 
@@ -1357,7 +1357,7 @@
             }
 
             var paper = document.createElement("div");
-            paper.style.cssText = "background:#ffffff; color:#0f172a; padding:18px; font-family:monospace; width:340px; margin:0 auto;";
+            paper.style.cssText = "background:#ffffff; color:#0f172a; padding:18px 18px 45px 18px; box-sizing:border-box; font-family:monospace; width:340px; margin:0 auto;";
             paper.innerHTML = `
                 <div style="text-align:center; border-bottom:2px dashed #94a3b8; padding-bottom:10px; margin-bottom:10px;">
                     <h3 style="font-size:16px; font-weight:900; margin:0;">${STORE_NAME}</h3>
@@ -1370,8 +1370,8 @@
                     <span>कुल बकाया:</span>
                     <span style="color:#dc2626;">₹${bal.toFixed(2)}</span>
                 </div>
-                <div style="text-align:center;">
-                    <img src="${qrSrc}" style="width:140px; height:140px; margin:0 auto 6px auto; display:block;" alt="UPI QR">
+                <div style="text-align:center; page-break-inside:avoid; padding-bottom:15px;">
+                    <img src="${qrSrc}" width="140" height="140" style="width:140px; height:140px; margin:0 auto 8px auto; display:block;" alt="UPI QR">
                     <p style="font-size:10px; color:#64748b; margin:0;">UPI: ${UPI_ID}</p>
                     <p style="font-size:10px; color:#475569; margin:4px 0 0 0;">Scan करके बकाया भुगतान करें। धन्यवाद!</p>
                 </div>
@@ -1408,8 +1408,7 @@
                 alert("❌ Passbook PDF बनाने में दिक्कत आई। कृपया दोबारा प्रयास करें।");
             }
         }
-
-        function openJamaModal(id) {
+                function openJamaModal(id) {
             var cust = khataCache.find(k => k.id === id); if (!cust) return;
             document.getElementById("jp-khata-id").value = cust.id;
             document.getElementById("jp-cust-title").innerText = "💵 जमा लें: " + cust.name;
